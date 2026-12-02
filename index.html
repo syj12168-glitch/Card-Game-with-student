@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+</head>
+<body>
+<title>모둠 카드 나눔판</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* 교실 프로젝터용 밝은 화면 하나로 고정 (single light theme by choice) */
+:root{color-scheme:light;
+  --bg:#f4efe6; --panel:#fffdf8; --ink:#2b2620; --muted:#7a6f62; --line:#e2d8c7;
+  --atk:#d9573b; --def:#2f74c0; --bonus:#2e9b62; --dud:#8a8a8a; --uni:#7b4bc4;
+  --back1:#2a2342; --back2:#433768;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;background:var(--bg);color:var(--ink);}
+button{font:inherit;cursor:pointer;border:none;border-radius:12px;padding:.6em 1.1em;font-weight:700;background:#e9e1d2;color:var(--ink);transition:transform .08s, filter .15s}
+button:hover{filter:brightness(.96)}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--ink);color:#fff}
+button.big{font-size:1.25rem;padding:.75em 1.4em}
+button.ghost{background:transparent;border:2px solid var(--line)}
+.hidden{display:none!important}
+
+/* ---------- 상단 ---------- */
+header{display:flex;align-items:center;gap:14px;padding:14px 22px;background:var(--panel);border-bottom:2px solid var(--line);flex-wrap:wrap}
+header h1{font-size:1.35rem;margin:0 12px 0 0}
+.turn{font-size:1.6rem;font-weight:800;background:var(--ink);color:#fff;border-radius:14px;padding:.2em .7em}
+.spacer{flex:1}
+
+/* ---------- 본문 ---------- */
+main{display:grid;grid-template-columns:1fr 250px;gap:18px;padding:18px 22px;min-height:calc(100% - 74px)}
+#teams{display:grid;grid-template-columns:repeat(var(--cols,3),1fr);gap:16px;align-content:start}
+.team{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-height:190px;position:relative;transition:box-shadow .2s}
+.team.pulse{animation:pulse .45s}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(123,75,196,.35)}}
+.team-top{display:flex;align-items:center;gap:8px}
+.team-name{font-size:1.45rem;font-weight:800}
+.count{margin-left:auto;font-size:1.1rem;color:var(--muted);font-weight:700}
+.count b{font-size:1.8rem;color:var(--ink)}
+.badge{font-size:.9rem;background:#ffe3a3;border-radius:999px;padding:.15em .6em;font-weight:700;cursor:pointer}
+.fan{display:flex;height:84px;align-items:flex-end;padding-left:8px}
+.fan .mini{width:56px;height:80px;margin-left:-30px;border-radius:7px;box-shadow:0 2px 4px rgba(0,0,0,.25)}
+.fan .mini:first-child{margin-left:0}
+.fan .more{align-self:center;margin-left:10px;color:var(--muted);font-weight:700}
+.team-actions{display:flex;gap:8px;margin-top:auto}
+.team-actions button{flex:1}
+
+aside{display:flex;flex-direction:column;gap:14px}
+.pile{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:14px;text-align:center}
+.pile h3{margin:0 0 8px;font-size:1rem;color:var(--muted)}
+.pile .stack{width:110px;height:158px;margin:0 auto;position:relative}
+.pile .stack .back{position:absolute;inset:0;border-radius:12px}
+.pile .num{font-size:1.6rem;font-weight:800;margin-top:6px}
+#log{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:12px 14px;flex:1;overflow:auto;max-height:380px;font-size:.92rem}
+#log h3{margin:0 0 6px;font-size:1rem;color:var(--muted)}
+#log div{padding:4px 0;border-bottom:1px dashed var(--line)}
+
+/* ---------- 카드 뒷면 ---------- */
+.back{background:
+  radial-gradient(circle at 50% 50%, rgba(255,255,255,.18) 0 18%, transparent 19%),
+  repeating-linear-gradient(45deg, rgba(255,255,255,.06) 0 6px, transparent 6px 12px),
+  linear-gradient(160deg,var(--back2),var(--back1));
+  border:3px solid #c9a95c;display:flex;align-items:center;justify-content:center;color:#f3dc9b;font-weight:800}
+.back::after{content:"?";font-size:1.4em}
+
+/* ---------- 카드 앞면 ---------- */
+.card{--c:var(--atk);width:190px;min-height:270px;border-radius:16px;background:#fff;border:5px solid var(--c);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,.18);position:relative}
+.card.attack{--c:var(--atk)} .card.defense{--c:var(--def)} .card.bonus{--c:var(--bonus)} .card.dud{--c:var(--dud)} .card.unique{--c:var(--uni)}
+.card .cat{background:var(--c);color:#fff;font-size:.78rem;font-weight:800;padding:3px 8px;letter-spacing:.05em}
+.card .name{font-size:1.15rem;font-weight:800;padding:8px 10px 2px;text-align:center}
+.card .art{font-size:3.4rem;text-align:center;padding:6px 0;background:color-mix(in srgb,var(--c) 12%,white);margin:6px 10px;border-radius:10px}
+.card .eff{font-size:.88rem;padding:4px 10px;line-height:1.35}
+.card .note{font-size:.8rem;color:#c2362b;padding:0 10px 10px;font-weight:700;line-height:1.3}
+.card.unique{background:linear-gradient(#fff,#f4eefc)}
+.card.unique::before{content:"★ 유니크";position:absolute;top:3px;right:8px;color:#fff;font-size:.72rem;font-weight:800}
+.card.lg{width:300px;min-height:420px;border-width:7px}
+.card.lg .cat{font-size:1rem;padding:5px 12px}
+.card.lg .name{font-size:1.8rem}
+.card.lg .art{font-size:6rem}
+.card.lg .eff{font-size:1.15rem}
+.card.lg .note{font-size:1rem}
+.card.sel{outline:5px solid #ffb300;outline-offset:3px}
+/* 실제 카드 그림 (cards/*.jpg, 카드 양식.pdf에서 잘라냄) */
+.card.imgcard{border:none;background:none;min-height:0;aspect-ratio:400/577;border-radius:10px}
+.card.imgcard.lg{width:300px;min-height:0}
+.card.imgcard::before{content:none}
+.card.imgcard img{width:100%;height:100%;display:block;border-radius:10px}
+.back{background:#1a1208 url(cards/back.jpg) center/cover!important;border:2px solid #6b4a1a!important}
+.back::after{content:none!important}
+
+/* ---------- 모달 ---------- */
+.modal{position:fixed;inset:0;background:rgba(30,24,18,.72);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+.sheet{background:var(--panel);border-radius:22px;padding:24px 28px;max-width:min(1200px,96vw);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.sheet h2{margin:0 0 6px;font-size:1.7rem}
+.sheet .sub{color:var(--muted);margin:0 0 16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row.end{justify-content:flex-end;margin-top:18px}
+.hand{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;margin:10px 0}
+.hand .slot{display:flex;flex-direction:column;gap:6px;align-items:center}
+.hand .slot select,.hand .slot button{width:190px}
+.gate{text-align:center;padding:30px 40px}
+.gate .eyes{font-size:5rem}
+.gate h2{font-size:2.2rem}
+.targets{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:10px}
+.targets button{font-size:1.3rem;padding:1em}
+.reveal{display:flex;gap:32px;align-items:center;flex-wrap:wrap;justify-content:center}
+.reveal .info{max-width:460px}
+.reveal .who{font-size:1.5rem;font-weight:800;margin-bottom:8px}
+.reveal .what{font-size:1.45rem;background:#fff3d6;border-radius:14px;padding:14px 18px;font-weight:700;line-height:1.5}
+.reveal .what.ok{background:#dff3e6}
+.reveal .what.no{background:#e4ecfa}
+.defs{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.defs button{text-align:left}
+.flip{animation:flip .55s ease-out}
+@keyframes flip{0%{transform:perspective(800px) rotateY(90deg) scale(.7)}100%{transform:perspective(800px) rotateY(0) scale(1)}}
+
+.fly{position:fixed;width:56px;height:80px;border-radius:7px;z-index:60;pointer-events:none}
+
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:14px 24px;border-radius:14px;font-weight:700;font-size:1.15rem;z-index:70;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.show{opacity:1}
+
+/* ---------- 설정 ---------- */
+#setup{max-width:980px;margin:30px auto;background:var(--panel);border-radius:22px;padding:28px 32px;border:2px solid var(--line)}
+#setup h2{margin-top:0}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0 20px}
+.names input{font:inherit;padding:.5em .7em;border-radius:10px;border:2px solid var(--line);width:100%}
+.decktable{width:100%;border-collapse:collapse}
+.decktable td{padding:6px 8px;border-bottom:1px solid var(--line)}
+.decktable .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.stepper{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.stepper button{padding:.2em .7em}
+.stepper span{min-width:28px;text-align:center;font-weight:800}
+select.teamsel{font:inherit;padding:.4em .6em;border-radius:10px;border:2px solid var(--line)}
+body{padding-left:max(0px, env(safe-area-inset-left, 0px));padding-right:max(0px, env(safe-area-inset-right, 0px))}
+header,main{padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+#setup{margin-left:max(16px, env(safe-area-inset-left, 0px));margin-right:max(16px, env(safe-area-inset-right, 0px))}
+@media (min-width:1030px){#setup{margin-left:auto;margin-right:auto}}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ffb300;outline-offset:2px}
+@media (max-width:1150px){#teams{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))!important}}
+@media (max-width:820px){
+  main{grid-template-columns:1fr}
+  #teams{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))!important}
+  .card.lg{width:min(300px,80vw)}
+}
+/* 연결 표시 */
+.dotnet{font-size:.85rem;font-weight:700;color:var(--muted);background:#efe8da;border-radius:999px;padding:.15em .6em}
+.dotnet.on{color:#fff;background:var(--bonus)}
+.dotnet.off{color:#fff;background:var(--atk)}
+.nm{display:flex;flex-direction:column;gap:4px}
+.pwl{display:flex;align-items:center;gap:4px;font-size:.9rem;color:var(--muted)}
+.pwl input{padding:.3em .5em!important;font-size:.95rem}
+.roomcode{font-size:4.5rem;font-weight:900;letter-spacing:.15em;text-align:center;font-variant-numeric:tabular-nums;margin:6px 0}
+.pwgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.pwgrid div{background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 12px;font-weight:700}
+.pwgrid b{font-size:1.4rem;letter-spacing:.1em;display:block}
+/* 처음 화면 */
+#chooser{max-width:760px;margin:60px auto;text-align:center;padding-inline:16px}
+.choose{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin-top:20px}
+.choose button{display:flex;flex-direction:column;gap:8px;align-items:center;padding:28px 18px;background:var(--panel);border:3px solid var(--line);border-radius:22px;font-size:1.3rem}
+.choose .ic{font-size:3.4rem}
+.choose small{font-weight:400;color:var(--muted);font-size:.95rem}
+/* 모둠 크롬북 화면 */
+#student{padding:16px max(16px, env(safe-area-inset-left, 0px));max-width:1100px;margin:0 auto}
+.stbox{max-width:520px;margin:40px auto;background:var(--panel);border:2px solid var(--line);border-radius:22px;padding:26px 28px}
+.stbox h2{margin-top:0}
+.stbox input{font:inherit;font-size:1.6rem;padding:.4em .6em;border-radius:12px;border:2px solid var(--line);width:100%;letter-spacing:.1em;text-align:center}
+.stbox .teams2{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+.stbox .teams2 button.on{background:var(--ink);color:#fff}
+.err{color:var(--atk);font-weight:700;min-height:1.4em;margin:8px 0}
+.sthead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.sthead .team-name{font-size:2rem}
+.banner{background:#fff3d6;border:2px solid #f0c860;border-radius:14px;padding:12px 16px;font-weight:700;margin-bottom:10px}
+.banner.off{background:#fde3dc;border-color:var(--atk)}
+.stothers{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:12px 16px;margin-top:16px}
+.stothers h3{margin:4px 0 8px;font-size:1rem;color:var(--muted)}
+#stOthers{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+#stOthers span{background:#fff;border:2px solid var(--line);border-radius:12px;padding:6px 12px;font-weight:700}
+#stLog div{font-size:.92rem;padding:3px 0;border-bottom:1px dashed var(--line)}
+.decktable.edit{min-width:860px}
+.decktable.edit th{text-align:left;font-size:.85rem;color:var(--muted);padding:4px 8px}
+.decktable.edit input,.decktable.edit textarea{font:inherit;font-size:.92rem;width:100%;padding:.35em .5em;border:2px solid var(--line);border-radius:8px;resize:vertical}
+.decktable.edit td{vertical-align:top}
+.decktable.edit td:nth-child(2){width:170px}.decktable.edit td:nth-child(4){width:190px}
+.newcard{background:#fff;border:2px dashed var(--line);border-radius:14px;padding:12px;margin-top:14px;display:flex;flex-direction:column;gap:8px}
+.newcard input{font:inherit;padding:.45em .6em;border:2px solid var(--line);border-radius:10px}
+.slot select.teamsel{font-size:.9rem}
+.card.new{box-shadow:0 0 0 5px #ffb300,0 8px 20px rgba(0,0,0,.25);animation:pop .6s}
+@keyframes pop{0%{transform:scale(.6) rotate(-6deg)}70%{transform:scale(1.05)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.flip,.team.pulse{animation:none}}
+</style>
+
+<header id="top" class="hidden">
+  <h1>🃏 단원 마무리 카드 게임</h1>
+  <span class="turn" id="turnLabel">준비</span>
+  <span class="spacer"></span>
+  <button class="primary big" id="btnStart">🎴 게임 시작 · 2장씩 나눠주기</button>
+  <button class="primary big hidden" id="btnTurn">⏭ 턴 끝 · 1장씩 나눠주기</button>
+  <button id="btnJoin" class="netbtn">🔑 모둠 접속 <span id="netState">…</span></button>
+  <button id="btnUndo">↩ 되돌리기</button>
+  <button id="btnList">📜 카드 목록</button>
+  <button id="btnSetup" class="ghost">⚙ 새 게임</button>
+</header>
+
+<main id="game" class="hidden">
+  <section id="teams"></section>
+  <aside>
+    <div class="pile"><h3>남은 카드</h3><div class="stack" id="deckStack"><div class="back" style="transform:translate(4px,4px)"></div><div class="back" style="transform:translate(2px,2px)"></div><div class="back"></div></div><div class="num" id="deckNum">0</div></div>
+    <div class="pile"><h3>사용한 카드</h3><div class="num" id="discardNum">0</div></div>
+    <div id="log"><h3>기록</h3><div id="logList"></div></div>
+  </aside>
+</main>
+
+<section id="setup" class="hidden"></section>
+
+<!-- 처음 화면: 역할 고르기 -->
+<section id="chooser" class="hidden">
+  <h1>🃏 단원 마무리 카드 게임</h1>
+  <p class="sub">이 컴퓨터는 무엇으로 쓸까요?</p>
+  <div class="choose">
+    <button id="asHost"><span class="ic">🧑‍🏫</span><b>선생님 화면</b><small>카드를 섞고 나눠주는 큰 화면 (TV에 띄우기)</small></button>
+    <button id="asTeam"><span class="ic">💻</span><b>모둠 크롬북</b><small>방 코드와 비밀번호로 들어가서 우리 카드 보기</small></button>
+  </div>
+</section>
+
+<!-- 모둠 크롬북 화면 -->
+<section id="student" class="hidden">
+  <div id="stJoin" class="stbox"></div>
+  <div id="stMain" class="hidden">
+    <div class="sthead"><span class="team-name" id="stName"></span><span class="turn" id="stTurn"></span><span class="spacer"></span><span id="stNet" class="dotnet on">💻 연결됨</span><button class="ghost" id="stLeave">나가기</button></div>
+    <div id="stBanner" class="banner hidden"></div>
+    <p class="sub" id="stTip">공격 카드는 퀴즈 박스를 고르기 <b>전에</b>만 쓸 수 있어요. 한 번에 공격 1장 + 보너스 1장까지!</p>
+    <div id="stDud"></div>
+    <div class="hand" id="stHand"></div>
+    <div class="stothers"><h3>다른 모둠</h3><div id="stOthers"></div><h3>최근 기록</h3><div id="stLog"></div></div>
+  </div>
+</section>
+
+<div id="modal" class="modal hidden"><div class="sheet" id="sheet"></div></div>
+<div id="toast"></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* ================= 카드 정의 (카드 양식.pdf 기준) =================
+   block: 'both' = 공격 방어·반사 모두 가능, 'guard' = 공격 방어만, 'none' = 다 막아만
+*/
+const CAT = {attack:'공격 카드',defense:'방어 카드',bonus:'보너스 카드',dud:'꽝',unique:'유니크 카드'};
+const DEF = {
+  steal30:{cat:'attack',name:'점수 훔치기 (-30)',art:'🦹',eff:'지목한 상대 팀의 점수를 30점만큼 가져옵니다.',note:'※ "공격 방어"나 "반사"로 방어 가능',n:3,target:1,block:'both',msg:(a,b)=>`${b} −30점, ${a} +30점`},
+  steal40:{cat:'attack',name:'점수 훔치기 (-40)',art:'🦹',eff:'지목한 상대 팀의 점수를 40점만큼 가져옵니다.',note:'※ "공격 방어"나 "반사"로 방어 가능',n:2,target:1,block:'both',msg:(a,b)=>`${b} −40점, ${a} +40점`},
+  steal50:{cat:'attack',name:'점수 훔치기 (-50)',art:'🦹',eff:'지목한 상대 팀의 점수를 50점만큼 가져옵니다.',note:'※ "공격 방어"나 "반사"로 방어 가능',n:2,target:1,block:'both',msg:(a,b)=>`${b} −50점, ${a} +50점`},
+  atk20:{cat:'attack',name:'공격 (-20)',art:'💥',eff:'지목한 상대 팀의 점수를 20점 깎습니다.',note:'※ "공격 방어"나 "반사"로 방어 가능',n:6,target:1,block:'both',msg:(a,b)=>`${b} −20점`},
+  atk40:{cat:'attack',name:'공격 (-40)',art:'⚡',eff:'지목한 상대 팀의 점수를 40점 깎습니다.',note:'※ "공격 방어"나 "반사"로 방어 가능',n:3,target:1,block:'both',msg:(a,b)=>`${b} −40점`},
+  frontback:{cat:'attack',name:'앞 뒤 공격',art:'↔️',eff:'우리 팀의 앞, 뒤 순서 팀의 점수를 30점 깎습니다.',note:'※ "공격 방어"나 "반사"로 방어 가능',n:2,target:0,block:'both'},
+  reset:{cat:'attack',name:'모두 처음으로!',art:'🔄',eff:'모든 팀의 점수를 0점으로 초기화 합니다.',note:'※ "공격 방어"나 "반사"로 방어 가능',n:1,target:0,block:'both',msg:()=>'모든 팀 점수 0점으로!'},
+  peek:{cat:'attack',name:'투시',art:'🔍',eff:'지목한 한 팀이 소유한 카드를 모두 확인할 수 있습니다.',note:'※ "공격 방어"나 "반사"로 방어 가능',n:2,target:1,block:'both',msg:(a,b)=>`${a}${P(a,'이','가')} ${b}의 카드를 모두 봐요`},
+  swap:{cat:'attack',name:'카드 교환',art:'🔁',eff:'나의 카드 3장과 지목한 상대 팀의 카드 3장을 바꿉니다.',note:'※ "공격 방어"로 방어 가능',n:2,target:1,block:'guard',msg:(a,b)=>`${a}${P(a,'과','와')} ${b}${P(b,'이','가')} 카드 3장을 바꿔요`},
+  trap:{cat:'attack',name:'덫 놓기',art:'🪤',eff:'아직 선택되지 않은 문제를 골라 덫을 놓습니다. 그 문제를 선택한 팀은 30점이 감점됩니다.',note:'※ "공격 방어"로 방어 가능',n:1,target:0,block:'guard',msg:()=>'덫을 놓을 문제를 선생님께 몰래 알려 주세요! 그 문제를 고른 팀 −30점'},
+  rest:{cat:'attack',name:'강제 휴식',art:'😴',eff:'지정한 팀이 한 턴 동안 활동을 쉬게 만듭니다. (문제 풀이 불가능)',note:'※ "공격 방어", "반사"로 방어 가능',n:2,target:1,block:'both',msg:(a,b)=>`${b}${P(b,'은','는')} 한 턴 동안 쉬어요 (문제 풀이 불가)`},
+  guard:{cat:'defense',name:'공격 방어',art:'🛡️',eff:'원할 때 상대 팀의 공격을 1회 방어합니다.',note:'※ 유니크 카드는 방어 불가능 / 방어 즉시 반납',n:4},
+  reflect:{cat:'defense',name:'반사',art:'🪞',eff:'공격 카드를 그대로 사용자에게 반사합니다.',note:'※ 유니크 카드는 반사 불가',n:3},
+  money30:{cat:'bonus',name:'돈이 최고야 (+30)',art:'🪙',eff:'우리 팀 점수에 30점을 추가합니다.',note:'',n:2,msg:a=>`${a} +30점`},
+  money40:{cat:'bonus',name:'돈이 최고야 (+40)',art:'🪙',eff:'우리 팀 점수에 40점을 추가합니다.',note:'',n:1,msg:a=>`${a} +40점`},
+  money50:{cat:'bonus',name:'돈이 최고야 (+50)',art:'🪙',eff:'우리 팀 점수에 50점을 추가합니다.',note:'',n:1,msg:a=>`${a} +50점`},
+  money60:{cat:'bonus',name:'돈이 최고야 (+60)',art:'🪙',eff:'우리 팀 점수에 60점을 추가합니다.',note:'',n:1,msg:a=>`${a} +60점`},
+  gift:{cat:'bonus',name:'카드 선물 세트',art:'🎁',eff:'이 카드를 선생님께 제출하면 새 카드 3장을 받습니다.',note:'',n:2},
+  dud:{cat:'dud',name:'꽝',art:'😝',eff:'뭘 기대하셨나요? 꽝입니다. 꽝!',note:'※ 3장을 모으면 새 카드 1장과 교환 가능!',n:8},
+  crit:{cat:'unique',name:'이건 좀 아픈 공격',art:'☄️',eff:'지목한 상대 팀의 점수를 120점 깎습니다.',note:'※ 공격 방어나 반사 불가능',n:1,target:1,block:'none',msg:(a,b)=>`${b} −120점`},
+  resetAll:{cat:'unique',name:'무조건 초기화',art:'🌀',eff:'모든 팀의 점수를 0점으로 초기화 합니다.',note:'※ 공격 방어나 반사 불가능',n:1,target:0,block:'none',msg:()=>'모든 팀 점수 0점으로!'},
+  allguard:{cat:'unique',name:'다 막아',art:'🏰',eff:'유니크 카드의 공격을 포함, 모든 공격을 1회 방어합니다.',note:'',n:1,isDefense:1},
+  rich:{cat:'unique',name:'난 부자야',art:'🤑',eff:'지니고 있으면, 매 턴마다 20점이 추가됩니다.',note:'※ 계속 지니고 있을 수 있으나, 빼앗길 수 있습니다.',n:1,passive:1},
+  donate:{cat:'unique',name:'자자 기부합시다!!',art:'🙏',eff:'우리 팀을 제외한 모든 팀에서 20점씩 가져옵니다.',note:'※ 공격 방어나 반사 불가능',n:1,target:0,block:'none',msg:a=>`${a}${P(a,'이','가')} 다른 모든 팀에서 20점씩 가져와요`},
+  swapScore:{cat:'unique',name:'바꾸자!! 점수',art:'🎩',eff:'지정한 팀과 우리 팀의 점수를 바꿉니다.',note:'※ 공격 방어나 반사 불가능',n:1,target:1,block:'none',msg:(a,b)=>`${a}${P(a,'과','와')} ${b}의 점수를 바꿔요`},
+};
+// 받침에 따라 조사 고르기 (예: 1모둠이 / 철수네가)
+function P(w,withB,noB){const ch=String(w).trim().slice(-1),c=ch.charCodeAt(0);
+  if(c>=0xAC00&&c<=0xD7A3)return (c-0xAC00)%28?withB:noB;
+  return /[013678]$/.test(ch)?withB:noB;}
+const CATCOLOR = {attack:'var(--atk)',defense:'var(--def)',bonus:'var(--bonus)',dud:'var(--dud)',unique:'var(--uni)'};
+
+/* ================= 선생님이 고친 카드 =================
+   custom = { over:{카드:{name,eff,note,img}}, added:{새카드:{cat,name,eff,note,art,target,block}} } */
+const BASE={};for(const k in DEF)BASE[k]=Object.assign({},DEF[k]);
+const CATART={attack:'💥',bonus:'🎁',unique:'⭐'};
+let appliedCustom='';
+function applyCustom(cu){
+  const sig=JSON.stringify(cu||null);if(sig===appliedCustom)return;appliedCustom=sig;
+  for(const k of Object.keys(DEF))if(!BASE[k])delete DEF[k];
+  for(const k in BASE)DEF[k]=Object.assign({},BASE[k]);
+  if(!cu)return;
+  const generic=d=>d.target?(a,b)=>`${b}: ${d.eff}`:a=>`${a}: ${d.eff}`;
+  for(const k in (cu.over||{})){const o=cu.over[k],d=DEF[k];if(!d)continue;
+    if(o.name)d.name=String(o.name);if(o.note!=null)d.note=String(o.note);if(o.img===false)d.img=false;
+    if(o.eff&&o.eff!==BASE[k].eff){d.eff=String(o.eff);if(d.msg)d.msg=generic(d)}}
+  for(const k in (cu.added||{})){const a=cu.added[k];
+    const d={cat:['attack','bonus','unique'].includes(a.cat)?a.cat:'bonus',name:String(a.name||'새 카드'),eff:String(a.eff||''),note:String(a.note||''),art:String(a.art||'').slice(0,4)||CATART[a.cat]||'🃏',n:0,custom:1,img:false,target:a.target?1:0,block:['both','guard','none'].includes(a.block)?a.block:'both'};
+    d.msg=generic(d);DEF[k]=d;}
+}
+const DKEY='cardgame-deck-v1'; // 다음 게임에도 쓰는 카드 구성
+function loadDeckCfg(){try{return JSON.parse(localStorage.getItem(DKEY))}catch(e){return null}}
+function saveDeckCfg(custom,counts){try{localStorage.setItem(DKEY,JSON.stringify({custom,counts}))}catch(e){}}
+
+/* ================= 상태 ================= */
+const KEY='cardgame-dealer-v1';
+let S=null, undoStack=[], busy=false;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function save(){try{localStorage.setItem(KEY,JSON.stringify({S,undoStack:undoStack.slice(-30)}))}catch(e){}broadcast()}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.S){S=d.S;undoStack=d.undoStack||[];return true}}catch(e){}return false}
+function snap(){undoStack.push(JSON.stringify(S));if(undoStack.length>30)undoStack.shift()}
+function undo(){if(busy||!undoStack.length)return toast('되돌릴 내용이 없어요');S=JSON.parse(undoStack.pop());applyCustom(S.custom);save();render();toast('한 단계 되돌렸어요')}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function tn(i){return S.teams[i].name}
+function log(t){S.log.unshift((S.turn?`[${S.turn}턴] `:'')+t)}
+let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),2600)}
+
+const randPw=()=>String(Math.floor(1000+Math.random()*9000));
+function newGame(names,counts,pws,custom){
+  applyCustom(custom);
+  let uid=0,deck=[];
+  for(const k in counts)if(DEF[k])for(let i=0;i<counts[k];i++)deck.push({u:++uid,t:k});
+  const room=(S&&S.room)||String(Math.floor(10000+Math.random()*90000));
+  S={room,custom:custom||null,teams:names.map((n,i)=>({name:n,pw:(pws&&pws[i])||randPw(),hand:[],rest:false})),deck:shuffle(deck),discard:[],turn:0,started:false,log:[],counts};
+  undoStack=[];save();
+}
+function drawOne(){
+  if(!S.deck.length){
+    if(!S.discard.length)return null;
+    S.deck=shuffle(S.discard);S.discard=[];toast('카드가 떨어져서 사용한 카드를 섞어 다시 채웠어요');
+  }
+  return S.deck.pop();
+}
+function removeFromHand(ti,u){const h=S.teams[ti].hand;const i=h.findIndex(c=>c.u===u);return i>=0?h.splice(i,1)[0]:null}
+
+/* ================= 그리기 ================= */
+let IMG=true; // 그림 파일을 못 찾으면 글자 카드로 대신 보여줌
+function cardHTML(c,cls=''){
+  const d=DEF[c.t];
+  if(!d)return '';
+  if(IMG&&BASE[c.t]&&d.img!==false)return `<div class="card imgcard ${d.cat} ${cls}" data-u="${c.u}"><img src="cards/${c.t}.jpg" alt="${esc(d.name+': '+d.eff)}" onerror="IMG=false;rerender()"></div>`;
+  return `<div class="card ${d.cat} ${cls}" data-u="${c.u}"><div class="cat">${CAT[d.cat]}</div><div class="name">${esc(d.name)}</div><div class="art">${d.art}</div><div class="eff">◎ ${esc(d.eff)}</div>${d.note?`<div class="note">${esc(d.note)}</div>`:''}</div>`;
+}
+function render(){
+  $('#setup').classList.add('hidden');$('#top').classList.remove('hidden');$('#game').classList.remove('hidden');
+  $('#turnLabel').textContent=S.started?`${S.turn}턴`:'준비';
+  $('#btnStart').classList.toggle('hidden',S.started);
+  $('#btnTurn').classList.toggle('hidden',!S.started);
+  const n=S.teams.length;
+  $('#teams').style.setProperty('--cols',n<=4?2:n<=6?3:4);
+  $('#teams').innerHTML=S.teams.map((t,i)=>{
+    const k=t.hand.length,show=Math.min(k,8);
+    return `<div class="team" id="team${i}">
+      <div class="team-top"><span class="team-name">${esc(t.name)}</span><span class="dotnet ${online(i)?'on':''}" title="${online(i)?'크롬북 연결됨':'크롬북 연결 안 됨'}">${online(i)?'💻 연결':'💻 —'}</span>${t.rest?`<span class="badge" data-rest="${i}" title="눌러서 해제">😴 휴식 중</span>`:''}<span class="count"><b>${k}</b> 장</span></div>
+      <div class="fan">${Array.from({length:show},()=>'<div class="mini back"></div>').join('')}${k>show?`<span class="more">+${k-show}</span>`:''}${k===0?'<span class="more">카드 없음</span>':''}</div>
+      <div class="team-actions"><button class="${online(i)?'ghost':'primary'}" data-view="${i}">🔒 카드 확인</button><button data-give="${i}" title="이 모둠에게 카드 1장 더 주기">＋1장</button></div>
+    </div>`}).join('');
+  $('#deckNum').textContent=S.deck.length;
+  $('#discardNum').textContent=S.discard.length;
+  $('#deckStack').style.opacity=S.deck.length?1:.25;
+  $('#logList').innerHTML=S.log.slice(0,60).map(l=>`<div>${esc(l)}</div>`).join('')||'<div style="color:var(--muted)">아직 기록이 없어요</div>';
+}
+
+/* ================= 나눠주기 (애니메이션) ================= */
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function fly(ti){
+  const from=$('#deckStack').getBoundingClientRect(),toEl=$('#team'+ti);if(!toEl)return;
+  const to=toEl.querySelector('.fan').getBoundingClientRect();
+  const el=document.createElement('div');el.className='fly back';document.body.appendChild(el);
+  const x0=from.left+from.width/2-28,y0=from.top+from.height/2-40,x1=to.left+20,y1=to.top+2;
+  try{
+    const an=el.animate([{transform:`translate(${x0}px,${y0}px) rotate(0)`},{transform:`translate(${x1}px,${y1}px) rotate(${Math.random()*30-15}deg)`}],{duration:380,easing:'cubic-bezier(.3,.7,.3,1)',fill:'forwards'});
+    await Promise.race([an.finished,sleep(450)]); // 화면이 멈춰도 다음 카드로 넘어가도록
+  }catch(e){}
+  el.remove();
+}
+async function deal(order){ // order: 팀 번호 배열 (한 장씩 차례로)
+  busy=true;setBtns();
+  let given=0;
+  for(const ti of order){
+    const c=drawOne();if(!c){toast('더 이상 나눠줄 카드가 없어요');break}
+    await fly(ti);
+    S.teams[ti].hand.push(c);given++;
+    render();const el=$('#team'+ti);el.classList.add('pulse');
+    await sleep(90);
+  }
+  busy=false;setBtns();save();return given;
+}
+function setBtns(){document.querySelectorAll('header button').forEach(b=>b.disabled=busy)}
+
+async function startGame(){
+  if(busy)return;snap();
+  const n=S.teams.length,order=[];for(let r=0;r<2;r++)for(let i=0;i<n;i++)order.push(i);
+  S.started=true;S.turn=1;log('게임 시작! 모든 모둠 2장씩');
+  await deal(order);render();toast('모든 모둠에게 2장씩 나눠줬어요!');
+}
+function endTurn(){
+  if(busy)return;
+  ask(`${S.turn}턴을 끝내고 모든 모둠에게 1장씩 나눠줄까요?`,'네, 나눠주기',()=>{closeModal();doEndTurn()});
+}
+async function doEndTurn(){
+  snap();
+  const rich=S.teams.findIndex(t=>t.hand.some(c=>c.t==='rich'));
+  S.teams.forEach(t=>t.rest=false);
+  log(`${S.turn}턴 끝 → 모든 모둠 1장씩`);
+  S.turn++;
+  await deal(S.teams.map((_,i)=>i));render();
+  if(rich>=0){log(`🤑 난 부자야: ${tn(rich)} +20점`);save();render();
+    openModal(`<div class="reveal">${cardHTML({u:0,t:'rich'},'lg flip')}<div class="info"><div class="who">${S.turn}턴 시작!</div><div class="what ok">🤑 "난 부자야" 카드를 가진<br><b>${esc(tn(rich))}</b> +20점</div><div class="row end"><button class="primary big" onclick="closeModal()">확인</button></div></div></div>`);
+  } else toast(`${S.turn}턴 시작! 모든 모둠 +1장`);
+}
+async function giveOne(ti){
+  if(busy)return;snap();log(`${tn(ti)}에게 카드 1장 추가`);await deal([ti]);render();
+}
+
+/* ================= 모달 ================= */
+// 브라우저 confirm() 대신 쓰는 확인 창
+function ask(msg,yesLabel,onYes,onNo){
+  openModal(`<h2 style="font-size:1.5rem">${esc(msg).replace(/\n/g,'<br>')}</h2><div class="row end"><button class="ghost big" id="askNo">취소</button><button class="primary big" id="askYes">${esc(yesLabel)}</button></div>`);
+  $('#askNo').onclick=onNo||closeModal;$('#askYes').onclick=onYes;
+}
+function openModal(html){$('#sheet').innerHTML=html;$('#modal').classList.remove('hidden')}
+function closeModal(){$('#modal').classList.add('hidden');$('#sheet').innerHTML='';rerender()}
+
+// 다른 모둠이 보지 않도록 가림막 → 펼치기
+function gate(ti,title,onOpen){
+  openModal(`<div class="gate"><div class="eyes">🙈</div><h2>${esc(tn(ti))}만 화면을 보세요!</h2><p class="sub">${esc(title)}</p><div class="row" style="justify-content:center"><button class="ghost big" onclick="closeModal()">닫기</button><button class="primary big" id="gateOpen">카드 펼치기</button></div></div>`);
+  $('#gateOpen').onclick=onOpen;
+}
+
+function viewHand(ti){
+  const msg=online(ti)?`${tn(ti)}는 크롬북에서 카드를 보고 있어요. 이 화면은 선생님 확인용이에요.`:'선생님 확인용이에요. TV에 화면이 나가고 있으면 먼저 화면을 꺼 주세요.';
+  openModal(`<div class="gate"><div class="eyes">🔒</div><h2>${esc(tn(ti))} 카드 · 선생님만 보기</h2><p class="sub">${esc(msg)}</p><div class="row" style="justify-content:center"><button class="ghost big" onclick="closeModal()">닫기</button><button class="primary big" id="gateOpen">카드 펼치기</button></div></div>`);
+  $('#gateOpen').onclick=()=>showHand(ti);
+}
+function showHand(ti){
+  const t=S.teams[ti],duds=t.hand.filter(c=>c.t==='dud').length;
+  const others=S.teams.map((x,i)=>i===ti?'':`<option value="to${i}">→ ${esc(x.name)}에게 주기</option>`).join('');
+  openModal(`<h2>${esc(t.name)}의 카드 (${t.hand.length}장)</h2>
+    <p class="sub">공격 카드는 퀴즈 박스를 고르기 <b>전에</b>만 쓸 수 있어요. 한 번에 공격 1장 + 보너스 1장까지!</p>
+    ${duds>=3?`<div class="row" style="margin-bottom:8px"><button class="primary" id="dudSwap">😝 꽝 3장 → 새 카드 1장으로 바꾸기</button></div>`:''}
+    <div class="hand">${t.hand.length?t.hand.map(c=>{const d=DEF[c.t];
+      const canUse=!d.passive&&d.cat!=='dud';
+      return `<div class="slot">${cardHTML(c)}${canUse?`<button class="primary" data-use="${c.u}">사용하기</button>`:`<button disabled>${d.passive?'지니고 있으면 효과':'꽝 3장 모아 교환'}</button>`}
+      <select class="teamsel" data-move="${c.u}"><option value="">옮기기…</option>${others}<option value="discard">버리기(사용한 카드로)</option><option value="deck">카드 더미로 되돌리기</option></select></div>`}).join(''):'<p class="sub">카드가 없어요.</p>'}</div>
+    <div class="row end"><button class="primary big" onclick="closeModal()">다 봤어요 · 가리기</button></div>`);
+  document.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>useCard(ti,+b.dataset.use));
+  document.querySelectorAll('[data-move]').forEach(s=>s.onchange=()=>moveCard(ti,+s.dataset.move,s.value));
+  const ds=$('#dudSwap');if(ds)ds.onclick=()=>dudExchange(ti);
+}
+function moveCard(ti,u,where){
+  if(!where)return;snap();const c=removeFromHand(ti,u);if(!c)return;const nm=DEF[c.t].name;
+  if(where==='discard'){S.discard.push(c);log(`${tn(ti)}: ${nm} 버림`)}
+  else if(where==='deck'){S.deck.push(c);shuffle(S.deck);log(`${tn(ti)}: ${nm} 카드 더미로`)}
+  else{const to=+where.slice(2);S.teams[to].hand.push(c);log(`${tn(ti)} → ${tn(to)}: 카드 1장 이동`)}
+  save();showHand(ti);
+}
+function dudCore(ti){
+  const t=S.teams[ti];if(t.hand.filter(c=>c.t==='dud').length<3)return null;
+  snap();let k=0;
+  t.hand=t.hand.filter(c=>{if(c.t==='dud'&&k<3){k++;S.discard.push(c);return false}return true});
+  const c=drawOne();if(c)t.hand.push(c);
+  log(`${tn(ti)}: 꽝 3장 → 새 카드 1장`);save();return c;
+}
+function dudExchange(ti){
+  const c=dudCore(ti);
+  if(c)openModal(`<div class="reveal">${cardHTML(c,'lg flip')}<div class="info"><div class="who">${esc(tn(ti))}의 새 카드!</div><div class="row end"><button class="primary big" id="back">카드 보기로</button></div></div></div>`),$('#back').onclick=()=>showHand(ti);
+  else showHand(ti);
+}
+
+/* ================= 카드 사용 ================= */
+function useCard(ti,u){
+  const c=S.teams[ti].hand.find(x=>x.u===u),d=DEF[c.t];
+  if(d.cat==='defense'||d.isDefense){
+    return ask(`방어 카드는 공격을 받았을 때 화면에 나오는 버튼으로 쓰면 편해요.\n그래도 지금 "${d.name}" 카드를 낼까요?`,'네, 낼게요',()=>{
+      snap();removeFromHand(ti,u);S.discard.push(c);log(`${tn(ti)}: ${d.name} 사용`);save();
+      announce(ti,c,`${tn(ti)}${P(tn(ti),'이','가')} 방어 카드를 사용했어요`,'no');
+    },()=>showHand(ti));
+  }
+  if(d.target){
+    const opts=S.teams.map((t,i)=>i===ti?'':`<button data-t="${i}">${esc(t.name)}<br><small>${t.hand.length}장</small></button>`).join('');
+    openModal(`<div class="reveal">${cardHTML(c,'lg')}<div class="info"><div class="who">누구에게 쓸까요?</div><div class="targets">${opts}</div><div class="row end"><button class="ghost" id="cancel">취소</button></div></div></div>`);
+    document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>attack(ti,c,+b.dataset.t));
+    $('#cancel').onclick=()=>showHand(ti);
+    return;
+  }
+  // 대상 없는 카드
+  snap();removeFromHand(ti,c.u);S.discard.push(c);
+  const a=tn(ti);let text;
+  if(c.t==='frontback'){const n=S.teams.length,p=tn((ti-1+n)%n),q=tn((ti+1)%n);text=n===2?`${p} −30점`:`${p}, ${q} 각각 −30점`}
+  else if(c.t==='gift')text=`${a}${P(a,'이','가')} 새 카드 3장을 받아요!`;
+  else text=d.msg(a);
+  log(`${a}: ${d.name} → ${text}`);save();
+  announce(ti,c,text,'',c.t==='gift'?async()=>{closeModal();await deal([ti,ti,ti]);render();toast(`${a}에게 3장을 줬어요`)}:null);
+}
+function announce(ti,c,text,cls,after){
+  openModal(`<div class="reveal">${cardHTML(c,'lg flip')}<div class="info"><div class="who">${esc(tn(ti))}의 카드!</div><div class="what ${cls||''}">${esc(text)}</div>
+   ${DEF[c.t].target===0&&DEF[c.t].block!=='none'&&DEF[c.t].cat==='attack'?'<p class="sub" style="margin-top:10px">막고 싶은 모둠은 자기 "카드 보기"에서 방어 카드를 내세요.</p>':''}
+   <div class="row end"><button class="primary big" id="ok">확인</button></div></div></div>`);
+  $('#ok').onclick=after||closeModal;
+}
+
+// 지목 공격 → 방어 선택
+let pendingDef=null,pendingSwap=null; // 크롬북의 대답을 기다리는 중인 일
+function attack(ai,c,bi){
+  snap();removeFromHand(ai,c.u);S.discard.push(c);save();
+  const d=DEF[c.t],uniqueAtk=d.cat==='unique';
+  const hand=S.teams[bi].hand,has=t=>hand.find(x=>x.t===t);
+  const opts=[];
+  if(!uniqueAtk&&(d.block==='both'||d.block==='guard')&&has('guard'))opts.push(['guard','🛡️ 공격 방어 카드로 막기']);
+  if(!uniqueAtk&&d.block==='both'&&has('reflect'))opts.push(['reflect','🪞 반사 카드로 되돌려 주기']);
+  if(has('allguard'))opts.push(['allguard','🏰 다 막아 카드로 막기']);
+  const a=tn(ai),b=tn(bi),remote=opts.length&&online(bi);
+  const resolve=k=>{
+    if(!pendingDef||pendingDef.resolve!==resolve)return;
+    pendingDef=null;sendTeam(bi,{type:'closeAsk'});
+    if(k==='none'||!has(k)){log(`${a} → ${b}: ${d.name} (${d.msg(a,b)})`);save();return effect(ai,bi,c)}
+    const dc=has(k);removeFromHand(bi,dc.u);S.discard.push(dc);
+    if(k==='reflect'){
+      log(`${a} → ${b}: ${d.name} … 🪞 반사! ${a}${P(a,'이','가')} 대신 당함`);save();
+      openModal(`<div class="reveal">${cardHTML(dc,'lg flip')}<div class="info"><div class="who">🪞 반사!</div><div class="what">${esc(d.msg(b,a))}</div><div class="row end"><button class="primary big" id="go">확인</button></div></div></div>`);
+      $('#go').onclick=()=>effect(bi,ai,c);
+    }else{
+      log(`${a} → ${b}: ${d.name} … ${DEF[k].name}(으)로 막음`);save();
+      openModal(`<div class="reveal">${cardHTML(dc,'lg flip')}<div class="info"><div class="who">${esc(b)} 방어 성공!</div><div class="what no">${esc(d.name)} 공격을 막았어요. 아무 일도 일어나지 않아요.</div><div class="row end"><button class="primary big" onclick="closeModal()">확인</button></div></div></div>`);
+    }
+  };
+  pendingDef=opts.length?{bi,resolve,opts:opts.map(o=>o[0])}:null;
+  const btns=`${opts.map(([k,l])=>`<button data-def="${k}">${l}</button>`).join('')}<button class="primary big" id="apply">${opts.length?'방어 안 함 · 그대로 적용':'확인 · 적용'}</button>`;
+  openModal(`<div class="reveal">${cardHTML(c,'lg flip')}<div class="info"><div class="who">${esc(a)} ➜ ${esc(b)}</div><div class="what">${esc(d.msg(a,b))}</div>
+    ${remote?`<p class="sub" style="margin-top:14px">⏳ <b>${esc(b)}</b> 크롬북에서 방어할지 고르는 중…</p><details style="margin-top:8px"><summary class="sub" style="cursor:pointer">선생님이 대신 고르기</summary><div class="defs">${btns}</div></details>`
+    :`${opts.length?`<p class="sub" style="margin-top:14px"><b>${esc(b)}</b>, 방어 카드를 쓸까요? (안 쓰고 아껴도 돼요)</p>`:`<p class="sub" style="margin-top:14px">${uniqueAtk?'유니크 카드는 "다 막아"로만 막을 수 있어요.':''}</p>`}<div class="defs">${btns}</div>`}</div></div>`);
+  document.querySelectorAll('[data-def]').forEach(btn=>btn.onclick=()=>resolve(btn.dataset.def));
+  $('#apply').onclick=()=>{if(!opts.length){log(`${a} → ${b}: ${d.name} (${d.msg(a,b)})`);save();return effect(ai,bi,c)}resolve('none')};
+  if(remote)sendTeam(bi,{type:'defendAsk',from:a,card:c.t,opts:opts.map(o=>o[0])});
+}
+// 실제 효과 (ai가 bi에게)
+function effect(ai,bi,c){
+  if(c.t==='rest'){S.teams[bi].rest=true;save();closeModal();toast(`${tn(bi)}${P(tn(bi),'은','는')} 이번 턴 휴식!`);return}
+  if(c.t==='peek'){
+    const t=S.teams[bi];
+    if(online(ai)){sendTeam(ai,{type:'peek',name:t.name,hand:t.hand});closeModal();toast(`🔍 ${tn(ai)} 크롬북에 ${t.name}의 카드가 보여요`);return}
+    gate(ai,`${tn(bi)}의 카드를 몰래 보는 중…`,()=>{
+      openModal(`<h2>🔍 ${esc(t.name)}의 카드 (${t.hand.length}장)</h2><p class="sub">${esc(tn(ai))}만 보세요!</p><div class="hand">${t.hand.map(x=>cardHTML(x)).join('')||'<p class="sub">카드가 없어요.</p>'}</div><div class="row end"><button class="primary big" onclick="closeModal()">다 봤어요 · 가리기</button></div>`)});return}
+  if(c.t==='swap'){return swapFlow(ai,bi)}
+  closeModal();toast('점수판에 반영해 주세요!');
+}
+// 카드 교환 실제 처리: ai가 고른 카드(uids) ↔ bi의 카드 무작위
+function doSwap(ai,bi,uids){
+  const A=S.teams[ai],B=S.teams[bi];
+  const give=uids.map(u=>removeFromHand(ai,u)).filter(Boolean);
+  const take=shuffle(B.hand.slice()).slice(0,give.length).map(x=>removeFromHand(bi,x.u));
+  A.hand.push(...take);B.hand.push(...give);
+  log(`🔁 ${A.name} ↔ ${B.name} 카드 ${give.length}장/${take.length}장 교환`);save();
+  sendTeam(ai,{type:'swapDone',got:take});
+  sendTeam(bi,{type:'toast',msg:`🔁 ${A.name}${P(A.name,'과','와')} 카드 ${give.length}장을 바꿨어요. 새 카드를 확인하세요!`});
+  return take;
+}
+function swapFlow(ai,bi){
+  const A=S.teams[ai],B=S.teams[bi];
+  if(!A.hand.length||!B.hand.length){openModal(`<h2>카드 교환</h2><p class="sub">${!A.hand.length?esc(A.name):esc(B.name)}에게 카드가 없어서 바꿀 수 없어요.</p><div class="row end"><button class="primary" onclick="closeModal()">확인</button></div>`);return}
+  const need=Math.min(3,A.hand.length);
+  if(online(ai)){
+    pendingSwap={ai,bi,need};
+    sendTeam(ai,{type:'swapAsk',to:B.name,need});
+    openModal(`<h2>🔁 카드 교환</h2><p class="sub" style="font-size:1.2rem">⏳ <b>${esc(A.name)}</b> 크롬북에서 ${esc(B.name)}에게 줄 카드 ${need}장을 고르는 중…</p><div class="row end"><button class="ghost" id="hostPick">선생님 화면에서 고르기</button></div>`);
+    $('#hostPick').onclick=()=>{pendingSwap=null;sendTeam(ai,{type:'closeAsk'});hostSwapPick(ai,bi,need)};
+    return;
+  }
+  hostSwapPick(ai,bi,need);
+}
+function hostSwapPick(ai,bi,need){
+  const A=S.teams[ai],B=S.teams[bi];
+  gate(ai,`줄 카드 ${need}장을 고르세요`,()=>{
+    const sel=new Set();
+    const draw=()=>{openModal(`<h2>${esc(A.name)}: ${esc(B.name)}에게 줄 카드 ${need}장 고르기</h2><p class="sub">${esc(B.name)}의 카드는 무작위로 ${need}장까지 가져와요. (${sel.size}/${need})</p>
+      <div class="hand">${A.hand.map(x=>`<div class="slot" data-pick="${x.u}" style="cursor:pointer">${cardHTML(x,sel.has(x.u)?'sel':'')}</div>`).join('')}</div>
+      <div class="row end"><button class="primary big" id="doSwap" ${sel.size===need?'':'disabled'}>바꾸기!</button></div>`);
+      document.querySelectorAll('[data-pick]').forEach(el=>el.onclick=()=>{const u=+el.dataset.pick;sel.has(u)?sel.delete(u):sel.size<need&&sel.add(u);draw()});
+      $('#doSwap').onclick=()=>{
+        const take=doSwap(ai,bi,[...sel]);
+        openModal(`<h2>🔁 교환 완료!</h2><p class="sub">${esc(A.name)}${P(esc(A.name),'이','가')} 받은 카드예요. (${esc(B.name)}${P(esc(B.name),'은','는')} 나중에 "카드 보기"로 확인하세요)</p><div class="hand">${take.map(x=>cardHTML(x,'flip')).join('')}</div><div class="row end"><button class="primary big" onclick="closeModal()">가리기</button></div>`);
+      };
+    };draw();
+  });
+}
+
+/* ================= 카드 고치기 (이름·효과·장수·새 카드) ================= */
+function editCards(start,onSave,title){
+  const cu=JSON.parse(JSON.stringify(start.custom||{over:{},added:{}}));cu.over=cu.over||{};cu.added=cu.added||{};
+  const counts=Object.assign({},start.counts);
+  const KIND={atkT:['attack',1,'공격 · 한 모둠 지목'],atkA:['attack',0,'공격 · 지목 없음(전체/여러 팀)'],bonus:['bonus',0,'보너스 · 우리 팀'],uniT:['unique',1,'유니크 · 한 모둠 지목'],uniA:['unique',0,'유니크 · 지목 없음']};
+  const BL={both:'공격 방어·반사로 막을 수 있음',guard:'공격 방어로만 막을 수 있음',none:'막을 수 없음 ("다 막아"만 가능)'};
+  const cur=k=>BASE[k]?Object.assign({},BASE[k],cu.over[k]||{}):cu.added[k];
+  const draw=()=>{
+    const keys=[...Object.keys(BASE),...Object.keys(cu.added)];
+    const total=keys.reduce((a,k)=>a+(counts[k]||0),0);
+    openModal(`<h2>✏️ ${esc(title)}</h2><p class="sub">지금 ${total}장 · 이름·효과·주의 문구를 바로 고칠 수 있어요. 원래 카드의 글을 바꾸면, 그림 속 글자는 그대로라서 <b>글자 카드</b>로 보여요(“그림” 체크로 다시 그림 쓰기).</p>
+      <div style="overflow-x:auto"><table class="decktable edit"><thead><tr><th>종류</th><th>이름</th><th>효과</th><th>주의 문구</th><th>그림</th><th>장수</th><th></th></tr></thead><tbody>
+      ${keys.map(k=>{const d=cur(k),b=!!BASE[k],cat=b?BASE[k].cat:d.cat;return `<tr>
+        <td><span class="dot" style="background:${CATCOLOR[cat]}"></span>${CAT[cat]}${b?'':`<br><small class="sub">${d.target?'지목':'지목 없음'}${cat!=='bonus'?' · '+({both:'방어·반사 가능',guard:'방어만',none:'못 막음'}[d.block||'both']):''}</small>`}</td>
+        <td><input id="en_${k}" data-f="name" data-k="${k}" value="${esc(d.name||'')}"></td>
+        <td><textarea id="ee_${k}" data-f="eff" data-k="${k}" rows="2">${esc(d.eff||'')}</textarea></td>
+        <td><input id="eo_${k}" data-f="note" data-k="${k}" value="${esc(d.note||'')}"></td>
+        <td>${b?`<input type="checkbox" id="ei_${k}" data-img="${k}" ${(cu.over[k]&&cu.over[k].img===false)?'':'checked'} aria-label="그림 쓰기">`:'—'}</td>
+        <td><div class="stepper"><button data-ck="${k}" data-d="-1">−</button><span>${counts[k]||0}</span><button data-ck="${k}" data-d="1">＋</button></div></td>
+        <td>${b?(cu.over[k]?`<button class="ghost" data-reset="${k}" title="원래대로">↺</button>`:''):`<button class="ghost" data-del="${k}" title="이 카드 지우기">🗑</button>`}</td></tr>`}).join('')}
+      </tbody></table></div>
+      <div class="newcard"><b>＋ 새 카드 만들기</b>
+        <div class="row"><select id="ncKind" class="teamsel">${Object.entries(KIND).map(([v,x])=>`<option value="${v}">${x[2]}</option>`).join('')}</select>
+        <select id="ncBlock" class="teamsel">${Object.entries(BL).map(([v,x])=>`<option value="${v}">${x}</option>`).join('')}</select>
+        <input id="ncName" placeholder="카드 이름" style="flex:1;min-width:140px"><input id="ncArt" placeholder="그림(이모지)" maxlength="4" style="width:110px">
+        <input id="ncEff" placeholder="효과 (예: 지목한 팀의 점수를 10점 깎습니다.)" style="flex:2;min-width:220px"><button class="primary" id="ncAdd">추가</button></div></div>
+      <div class="row end"><button class="ghost" id="edAllReset">모두 원래대로</button><span class="spacer"></span><button class="ghost big" id="edCancel">취소</button><button class="primary big" id="edSave">저장</button></div>`);
+    $$('[data-f]').forEach(el=>el.oninput=()=>{const k=el.dataset.k,f=el.dataset.f;
+      if(BASE[k]){const o=cu.over[k]=cu.over[k]||{};o[f]=el.value;
+        if(f!=='note'&&o.img===undefined){o.img=false;const cb=$('#ei_'+k);if(cb)cb.checked=false}}
+      else cu.added[k][f]=el.value});
+    $$('[data-img]').forEach(cb=>cb.onchange=()=>{const k=cb.dataset.img;const o=cu.over[k]=cu.over[k]||{};o.img=cb.checked?true:false});
+    $$('[data-ck]').forEach(b=>b.onclick=()=>{const k=b.dataset.ck;counts[k]=Math.max(0,Math.min(60,(counts[k]||0)+ +b.dataset.d));draw()});
+    $$('[data-reset]').forEach(b=>b.onclick=()=>{delete cu.over[b.dataset.reset];draw()});
+    $$('[data-del]').forEach(b=>b.onclick=()=>{delete cu.added[b.dataset.del];delete counts[b.dataset.del];draw()});
+    const syncBlock=()=>{$('#ncBlock').disabled=$('#ncKind').value==='bonus'};$('#ncKind').onchange=syncBlock;syncBlock();
+    $('#ncAdd').onclick=()=>{const name=$('#ncName').value.trim(),eff=$('#ncEff').value.trim();if(!name||!eff)return toast('새 카드의 이름과 효과를 써 주세요');
+      const [cat,target]=KIND[$('#ncKind').value],k='x'+Date.now().toString(36);
+      cu.added[k]={cat,target,name,eff,note:'',art:$('#ncArt').value.trim(),block:cat==='unique'?'none':(cat==='bonus'?'both':$('#ncBlock').value)};
+      if(cat==='unique')cu.added[k].block='none';
+      counts[k]=1;draw();toast(`"${name}" 카드를 1장 추가했어요`)};
+    $('#edAllReset').onclick=()=>{cu.over={};cu.added={};for(const k in counts)if(!BASE[k])delete counts[k];for(const k in BASE)counts[k]=BASE[k].n;draw()};
+    $('#edCancel').onclick=()=>onSave(null);
+    $('#edSave').onclick=()=>{for(const k in cu.over){const o=cu.over[k];['name','eff','note'].forEach(f=>{if(o[f]===BASE[k][f])delete o[f]});if(o.img===true)delete o.img;if(!Object.keys(o).length)delete cu.over[k]}
+      const empty=!Object.keys(cu.over).length&&!Object.keys(cu.added).length;onSave({custom:empty?null:cu,counts})};
+  };
+  draw();
+}
+// 게임 중에 고치기: 장수가 늘면 카드 더미에 넣고, 줄면 카드 더미(그다음 사용한 카드)에서 빼요
+function editCardsInGame(){
+  editCards({custom:S.custom,counts:S.counts},res=>{
+    if(!res)return showList();
+    snap();S.custom=res.custom;applyCustom(S.custom);
+    let maxU=0;const all=[...S.deck,...S.discard,...S.teams.flatMap(t=>t.hand)];all.forEach(c=>maxU=Math.max(maxU,c.u));
+    const have=k=>all.filter(c=>c.t===k).length;const warn=[];
+    for(const k of new Set([...Object.keys(res.counts),...Object.keys(S.counts)])){
+      let diff=(res.counts[k]||0)-have(k);
+      if(!DEF[k]){diff=-have(k)}
+      if(diff>0){for(let i=0;i<diff;i++)S.deck.push({u:++maxU,t:k});shuffle(S.deck)}
+      else if(diff<0){let r=-diff;for(const pile of [S.deck,S.discard])for(let i=pile.length-1;i>=0&&r>0;i--)if(pile[i].t===k){pile.splice(i,1);r--}
+        if(r>0)warn.push(`${DEF[k]?DEF[k].name:'지운 카드'} ${r}장`)}
+    }
+    // 지운 새 카드가 모둠 손에 남아 있으면 그 카드는 빼요
+    S.teams.forEach(t=>t.hand=t.hand.filter(c=>DEF[c.t]));
+    const now={};[...S.deck,...S.discard,...S.teams.flatMap(t=>t.hand)].forEach(c=>now[c.t]=(now[c.t]||0)+1);S.counts=now;
+    saveDeckCfg(S.custom,res.counts);log('카드 목록을 고쳤어요');save();closeModal();
+    toast(warn.length?`저장했어요. 모둠이 가진 카드(${warn.join(', ')})는 그대로 둬요`:'카드 목록을 저장했어요');
+  },'카드 고치기 (게임 중)');
+}
+
+/* ================= 카드 목록 ================= */
+function showList(){
+  const inHands={};S.teams.forEach(t=>t.hand.forEach(c=>inHands[c.t]=(inHands[c.t]||0)+1));
+  const rows=Object.keys(DEF).filter(k=>S.counts[k]).map(k=>{const d=DEF[k];return `<tr><td><span class="dot" style="background:${CATCOLOR[d.cat]}"></span>${d.art} <b>${esc(d.name)}</b></td><td>${esc(d.eff)}</td><td style="text-align:right">${S.counts[k]}장</td></tr>`}).join('');
+  const total=Object.values(S.counts).reduce((a,b)=>a+b,0);
+  openModal(`<h2>📜 카드 목록 (총 ${total}장)</h2><p class="sub">남은 카드 ${S.deck.length}장 · 모둠이 가진 카드 ${S.teams.reduce((a,t)=>a+t.hand.length,0)}장 · 사용한 카드 ${S.discard.length}장</p><table class="decktable">${rows}</table><div class="row end"><button class="ghost big" id="toEdit">✏️ 카드 고치기 (이름·효과·장수)</button><button class="primary big" onclick="closeModal()">닫기</button></div>`);
+  $('#toEdit').onclick=editCardsInGame;
+}
+
+/* ================= 설정 화면 ================= */
+function showSetup(){
+  $('#top').classList.add('hidden');$('#game').classList.add('hidden');$('#modal').classList.add('hidden');
+  const prev=S||{};let n=prev.teams?prev.teams.length:6;
+  const names=prev.teams?prev.teams.map(t=>t.name):[];
+  const pws=prev.teams?prev.teams.map(t=>t.pw||randPw()):[];
+  for(let i=0;i<8;i++)if(!pws[i])pws[i]=randPw();
+  const cfg=loadDeckCfg();
+  let custom=cfg?cfg.custom:(prev.custom||null);
+  let counts=Object.assign({},...Object.keys(BASE).map(k=>({[k]:BASE[k].n})),cfg?cfg.counts:(prev.counts||{}));
+  applyCustom(custom);
+  const el=$('#setup');el.classList.remove('hidden');
+  const draw=()=>{
+    const total=Object.values(counts).reduce((a,b)=>a+b,0);
+    el.innerHTML=`<h2>⚙ 새 게임 준비</h2>
+      <div class="row"><b>모둠 수</b><button data-n="-1">−</button><span style="font-size:1.4rem;font-weight:800;min-width:30px;text-align:center">${n}</span><button data-n="1">＋</button><span class="sub" style="margin:0">(모둠 순서 = "앞 뒤 공격"의 앞·뒤 순서)</span></div>
+      <div class="names">${Array.from({length:n},(_,i)=>`<div class="nm"><input id="nm${i}" data-name="${i}" value="${esc(names[i]||`${i+1}모둠`)}" aria-label="${i+1}번째 모둠 이름"><label class="pwl">🔑 <input id="pw${i}" data-pw="${i}" value="${esc(pws[i])}" maxlength="8" inputmode="numeric" aria-label="${i+1}번째 모둠 비밀번호"></label></div>`).join('')}</div>
+      <p class="sub" style="margin-top:-8px">🔑 = 모둠 크롬북에서 들어올 때 쓰는 비밀번호예요. 그대로 쓰거나 바꿔도 돼요.</p>
+      <div class="row"><b>카드 구성</b><span class="sub" style="margin:0">지금 ${total}장${custom?' · 선생님이 고친 카드 있음':' · 카드 양식.pdf 그대로'}</span><button id="openEdit">✏️ 카드 고치기 (이름·효과·장수·새 카드)</button></div>
+      <div class="row end"><button class="ghost" id="roleBack">처음 화면</button><span class="spacer"></span>${S?'<button class="ghost big" id="cancelSetup">취소</button>':''}<button class="primary big" id="go">이대로 시작 준비!</button></div>`;
+    el.querySelectorAll('[data-name]').forEach(i=>i.oninput=()=>names[+i.dataset.name]=i.value);
+    el.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{collect();n=Math.max(2,Math.min(8,n+ +b.dataset.n));draw()});
+    $('#openEdit').onclick=()=>{collect();editCards({custom,counts},res=>{$('#modal').classList.add('hidden');$('#sheet').innerHTML='';
+      if(res){custom=res.custom;counts=res.counts;applyCustom(custom);saveDeckCfg(custom,counts);toast('카드 구성을 저장했어요')}draw()},'카드 고치기')};
+    const c=$('#cancelSetup');if(c)c.onclick=()=>{el.classList.add('hidden');render()};
+    $('#roleBack').onclick=()=>{try{localStorage.removeItem(RKEY)}catch(e){}location.reload()};
+    const go=()=>{newGame(Array.from({length:n},(_,i)=>(names[i]||'').trim()||`${i+1}모둠`),counts,Array.from({length:n},(_,i)=>(pws[i]||'').trim()||randPw()),custom);hostNet();$('#modal').classList.add('hidden');render();toast('카드를 섞었어요! "게임 시작"을 누르세요')};
+    $('#go').onclick=()=>{collect();if(S&&S.started)ask('지금 진행 중인 게임이 지워져요. 새로 시작할까요?','새로 시작',go,()=>$('#modal').classList.add('hidden'));else go()};
+  };
+  const collect=()=>{el.querySelectorAll('[data-name]').forEach(i=>names[+i.dataset.name]=i.value);el.querySelectorAll('[data-pw]').forEach(i=>pws[+i.dataset.pw]=i.value)};
+  draw();
+}
+
+/* ================= 이벤트 ================= */
+$('#btnStart').onclick=startGame;
+$('#btnTurn').onclick=endTurn;
+$('#btnUndo').onclick=undo;
+$('#btnList').onclick=showList;
+$('#btnSetup').onclick=showSetup;
+$('#btnJoin').onclick=showJoinInfo;
+$('#teams').addEventListener('click',e=>{
+  if(busy)return;const v=e.target.closest('[data-view]'),g=e.target.closest('[data-give]'),r=e.target.closest('[data-rest]');
+  if(v)viewHand(+v.dataset.view);
+  if(g)giveOne(+g.dataset.give);
+  if(r)ask('휴식 표시를 지울까요?','지우기',()=>{snap();S.teams[+r.dataset.rest].rest=false;save();closeModal()});
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').classList.contains('hidden')&&netMode==='host')closeModal()});
+
+/* ================= 크롬북 연결 =================
+   Supabase 실시간 방송(Realtime Broadcast)으로 선생님 화면과 모둠 크롬북이 메시지를 주고받아요.
+   - 게임 상태는 선생님 화면에만 있고, 각 크롬북에는 "자기 모둠 카드"만 보내요.
+   - 모둠에 가는 내용은 그 모둠 비밀번호로 암호화(AES-GCM)해서, 다른 모둠이 엿봐도 읽을 수 없어요.
+   - config.js에 Supabase 주소/키가 없으면, 이 컴퓨터 안(localhost) 테스트용 연결만 써요. */
+const CFG=window.CARD_CONFIG||{};
+const $$=s=>document.querySelectorAll(s);
+let netMode='host',chan=null,conns=[],sb=null;
+function rerender(){netMode==='host'?(S&&render()):stRender()}
+function useLocal(){return !CFG.supabaseUrl&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&'BroadcastChannel' in window}
+function netAvailable(){return !!(window.crypto&&crypto.subtle)&&(useLocal()||!!(window.supabase&&CFG.supabaseUrl&&CFG.supabaseKey))}
+function openChannel(room,onMsg,onStatus){
+  if(useLocal()){
+    const bc=new BroadcastChannel('mdcard-'+room);bc.onmessage=e=>onMsg(e.data);setTimeout(()=>onStatus('SUBSCRIBED'),50);
+    return {room,send:p=>bc.postMessage(p),close:()=>bc.close()};
+  }
+  if(!sb)sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey,{auth:{persistSession:false},realtime:{params:{eventsPerSecond:30}}});
+  const ch=sb.channel('mdcard-'+room,{config:{broadcast:{self:false}}});
+  ch.on('broadcast',{event:'m'},({payload})=>onMsg(payload));
+  ch.subscribe(st=>onStatus(st));
+  return {room,send:p=>ch.send({type:'broadcast',event:'m',payload:p}).catch(()=>{}),close:()=>{try{sb.removeChannel(ch)}catch(e){}}};
+}
+// 비밀번호 → 암호 열쇠 (방 코드·모둠 번호를 섞어서 만들어요)
+const keyCache={},TE=new TextEncoder(),TD=new TextDecoder();
+async function teamKey(room,ti,pw){
+  const id=room+'|'+ti+'|'+pw;if(keyCache[id])return keyCache[id];
+  const base=await crypto.subtle.importKey('raw',TE.encode(String(pw)),'PBKDF2',false,['deriveKey']);
+  return keyCache[id]=await crypto.subtle.deriveKey({name:'PBKDF2',salt:TE.encode('mdcard|'+room+'|'+ti),iterations:60000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+const b64=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function enc(key,obj){const iv=crypto.getRandomValues(new Uint8Array(12));return {iv:b64(iv),ct:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,TE.encode(JSON.stringify(obj))))}}
+async function dec(key,e){return JSON.parse(TD.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(e.iv)},key,unb64(e.ct))))}
+
+function online(i){return conns.some(c=>c.team===i)}
+function sendTeam(i,msg){conns.filter(c=>c.team===i).forEach(c=>c.conn.send(msg))}
+function viewFor(i){const t=S.teams[i];return {type:'state',me:i,name:t.name,hand:t.hand,turn:S.turn,started:S.started,rest:t.rest,custom:S.custom||null,
+  teams:S.teams.map((x,j)=>({name:x.name,count:x.hand.length,rest:x.rest})),log:S.log.slice(0,6)}}
+function broadcast(){if(!S||netMode!=='host')return;conns.forEach(c=>{if(S.teams[c.team])c.conn.send(viewFor(c.team))})}
+function setNet(t,cls){const e=$('#netState');if(e){e.textContent=t;e.className='dotnet '+(cls||'')}}
+function newRoom(){S.room=String(Math.floor(10000+Math.random()*90000))}
+const hsend=(to,clear)=>chan&&chan.send({dir:'h',to,clear});
+function mkConn(cid,ti){ // 한 크롬북에 보내는 통로 (순서 지키며 암호화)
+  let q=Promise.resolve();
+  return {send:m=>{q=q.then(async()=>{const t=S.teams[ti];if(!t||!chan)return;chan.send({dir:'h',to:cid,e:await enc(await teamKey(S.room,ti,t.pw),m)})}).catch(()=>{})}};
+}
+function hostNet(){
+  if(!netAvailable()){setNet(CFG.supabaseUrl?'인터넷 확인':'설정 필요','off');return}
+  if(chan&&chan.room===S.room)return;
+  if(chan)chan.close();
+  conns=[];setNet('준비 중…');
+  const ch=chan=openChannel(S.room,hostRaw,st=>{
+    if(ch!==chan)return;
+    if(st==='SUBSCRIBED'){setNet('방 '+S.room,'on');hsend('*',{type:'hostUp'})}
+    else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){setNet('인터넷 확인','off');setTimeout(()=>{if(ch===chan){chan.close();chan=null;hostNet()}},4000)}
+  });
+}
+async function hostRaw(p){
+  if(!p||p.dir!=='c'||!S)return;
+  const cid=String(p.cid||'').slice(0,40);if(!cid)return;
+  if(p.clear&&p.clear.type==='hello'){hsend(cid,{type:'teams',names:S.teams.map(t=>t.name)});return}
+  const ti=+p.team,t=S.teams[ti];if(!t||!p.e)return;
+  let m;try{m=await dec(await teamKey(S.room,ti,t.pw),p.e)}catch(e){conns=conns.filter(c=>c.cid!==cid);hsend(cid,{type:'denied'});return}
+  let c=conns.find(x=>x.cid===cid);
+  if(!c||c.team!==ti){
+    conns=conns.filter(x=>x.cid!==cid);c={cid,team:ti,conn:mkConn(cid,ti),seen:Date.now()};conns.push(c);
+    render();toast(`💻 ${t.name} 크롬북이 들어왔어요`);c.conn.send(viewFor(ti));
+  }
+  c.seen=Date.now();
+  if(m.type==='join'){c.conn.send(viewFor(ti));return}
+  if(m.type==='ping'){c.conn.send({type:'pong'});return}
+  hostMsg(c.conn,m);
+}
+// 30초 동안 소식이 없는 크롬북은 연결 끊김으로 표시
+setInterval(()=>{if(netMode!=='host'||!S)return;const n=conns.length;conns=conns.filter(c=>Date.now()-c.seen<30000);if(conns.length!==n)render()},5000);
+function hostMsg(conn,d){
+  if(!d||typeof d!=='object'||!S)return;
+  const me=conns.find(c=>c.conn===conn);if(!me)return;const ti=me.team;
+  const reply=m=>conn.send({type:'toast',msg:m});
+  if(d.type==='defend'){if(pendingDef&&pendingDef.bi===ti&&(d.k==='none'||pendingDef.opts.includes(d.k)))pendingDef.resolve(d.k);return}
+  if(d.type==='swapPick'){
+    if(!pendingSwap||pendingSwap.ai!==ti)return;
+    const {ai,bi,need}=pendingSwap,us=[...new Set((d.us||[]).map(Number))].filter(u=>S.teams[ai].hand.some(c=>c.u===u)).slice(0,need);
+    if(us.length!==need)return reply('카드를 다시 골라 주세요');
+    pendingSwap=null;doSwap(ai,bi,us);
+    openModal(`<h2>🔁 교환 완료!</h2><p class="sub" style="font-size:1.2rem">${esc(tn(ai))}${P(tn(ai),'과','와')} ${esc(tn(bi))}${P(tn(bi),'이','가')} 카드 ${us.length}장을 바꿨어요. 각자 크롬북에서 확인하세요.</p><div class="row end"><button class="primary big" onclick="closeModal()">확인</button></div>`);
+    return}
+  if(d.type==='give'){
+    const to=+d.to;if(!(to>=0&&to<S.teams.length&&to!==ti))return;
+    if(busy)return reply('잠시 후 다시 해 주세요');
+    if(pendingSwap&&pendingSwap.ai===ti)return reply('카드 교환을 먼저 끝내 주세요');
+    snap();const c=removeFromHand(ti,+d.u);if(!c)return;
+    S.teams[to].hand.push(c);log(`🎁 ${tn(ti)} → ${tn(to)}: 카드 1장 선물`);save();render();
+    sendTeam(to,{type:'toast',msg:`🎁 ${tn(ti)}에게서 카드 1장을 받았어요!`});toast(`🎁 ${tn(ti)} → ${tn(to)} 카드 1장`);return}
+  if(d.type==='dud'){if(busy)return reply('잠시 후 다시 해 주세요');const c=dudCore(ti);if(c){render();conn.send({type:'newCard',card:c,why:'꽝 3장 교환'})}return}
+  if(d.type==='use'){
+    if(!S.started)return reply('아직 게임이 시작되지 않았어요');
+    if(busy||!$('#modal').classList.contains('hidden'))return reply('선생님 화면에서 다른 일을 처리하는 중이에요. 잠시 후 다시 내 주세요!');
+    const c=S.teams[ti].hand.find(x=>x.u===+d.u);if(!c)return;
+    const def=DEF[c.t];
+    if(def.passive||def.cat==='dud'||def.cat==='defense'||def.isDefense)return reply('이 카드는 지금 낼 수 없어요');
+    if(def.target){const b=+d.target;if(!(b>=0&&b<S.teams.length&&b!==ti))return reply('대상 모둠을 골라 주세요');return attack(ti,c,b)}
+    return useCard(ti,c.u);
+  }
+}
+function showJoinInfo(){
+  if(!netAvailable()){
+    openModal(`<h2>🔑 모둠 크롬북 접속</h2><p class="sub" style="font-size:1.1rem">아직 크롬북 연결 설정이 안 되어 있어요.<br>GitHub Pages에 올린 게임 주소에서, <b>config.js</b>에 Supabase 주소와 키를 넣으면 쓸 수 있어요.<br>(설정 전에도 이 화면 하나로 게임은 할 수 있어요.)</p><div class="row end"><button class="primary big" onclick="closeModal()">확인</button></div>`);return}
+  const url=location.href.split('#')[0];
+  const n=new Set(conns.map(c=>c.team)).size;
+  openModal(`<h2>🔑 모둠 크롬북 접속 안내</h2>
+   <p class="sub">① 크롬북에서 아래 주소 열기 → ② "모둠 크롬북" 고르기 → ③ 방 코드 넣기 → ④ 모둠 고르고 비밀번호 넣기</p>
+   <div class="row" style="justify-content:center"><code style="font-size:1.05rem;background:#fff;padding:6px 10px;border-radius:8px;user-select:all;word-break:break-all">${esc(url)}</code></div>
+   <div class="roomcode">${esc(S.room)}</div>
+   <p class="sub" style="text-align:center">연결 상태: ${esc($('#netState').textContent)} · 들어온 모둠 ${n}/${S.teams.length}</p>
+   <details><summary style="cursor:pointer;font-weight:700">🔒 모둠 비밀번호 보기 (학생들이 보지 않게!)</summary><div class="pwgrid">${S.teams.map((t,i)=>`<div>${esc(t.name)} ${online(i)?'💻':''}<b>${esc(t.pw)}</b></div>`).join('')}</div></details>
+   <div class="row end"><button class="ghost" id="kick">크롬북 연결 모두 끊기</button><button class="primary big" onclick="closeModal()">닫기</button></div>`);
+  $('#kick').onclick=()=>{conns.forEach(c=>c.conn.send({type:'kicked'}));conns=[];closeModal()};
+}
+
+/* ================= 모둠 크롬북 화면 ================= */
+const CKEY='cardgame-team-v1';
+let cchan=null,CS=null,prevUids=null,cred=null,retryT=null,findT=null,wantLeave=false,stPrompt=null,lastHost=0,gotHost=false;
+const CID=Math.random().toString(36).slice(2,12); // 이 크롬북 창의 임시 이름
+function saveCred(){try{cred?localStorage.setItem(CKEY,JSON.stringify(cred)):localStorage.removeItem(CKEY)}catch(e){}}
+function stShow(id){['#stJoin','#stMain'].forEach(s=>$(s).classList.toggle('hidden',s!==id))}
+function banner(t,cls){const b=$('#stBanner');b.textContent=t||'';b.className='banner '+(cls||'')+(t?'':' hidden')}
+let csq=Promise.resolve();
+function stSend(m){ // 우리 모둠 비밀번호로 암호화해서 선생님 화면에 보내기
+  if(!cchan||!cred){toast('연결이 끊겨 있어요. 잠시 기다려 주세요');return}
+  const c=cred,ch=cchan;
+  csq=csq.then(async()=>ch.send({dir:'c',cid:CID,team:c.team,e:await enc(await teamKey(c.room,c.team,c.pw),m)})).catch(()=>toast('보내지 못했어요. 다시 해 주세요'));
+}
+function joinScreen(err,keep){
+  stShow('#stJoin');
+  $('#stJoin').innerHTML=`<h2>💻 모둠으로 들어가기</h2><p class="sub">선생님 화면에 나온 <b>방 코드 5자리</b>를 넣으세요.</p>
+   <input id="inRoom" inputmode="numeric" maxlength="5" placeholder="방 코드" value="${esc(keep||(cred&&cred.room)||'')}" aria-label="방 코드">
+   <div class="err" id="jErr">${esc(err||'')}</div>
+   <div class="row end"><button class="ghost" id="toChooser">처음 화면</button><button class="primary big" id="btnFind">다음</button></div>`;
+  $('#toChooser').onclick=()=>{wantLeave=true;cred=null;saveCred();try{localStorage.removeItem(RKEY)}catch(e){}location.hash='';location.reload()};
+  $('#btnFind').onclick=()=>{const r=$('#inRoom').value.trim();if(!/^\d{5}$/.test(r)){$('#jErr').textContent='숫자 5자리를 넣어 주세요';return}
+    wantLeave=false;$('#jErr').textContent='선생님 화면을 찾는 중…';connectRoom(r)};
+  $('#inRoom').onkeydown=e=>{if(e.key==='Enter')$('#btnFind').click()};
+}
+const rejoining=room=>!!(cred&&cred.joined&&cred.room===room);
+function connectRoom(room){
+  if(!netAvailable()){joinScreen(window.supabase||useLocal()?'이 크롬북 브라우저에서는 연결할 수 없어요.':'연결 설정(config.js)이 없거나 인터넷이 안 돼요. 선생님께 알려 주세요.',room);return}
+  clearTimeout(retryT);clearTimeout(findT);
+  if(cchan)cchan.close();
+  gotHost=false;
+  const ch=cchan=openChannel(room,p=>{if(ch===cchan)clientRaw(room,p)},st=>{
+    if(ch!==cchan)return;
+    if(st==='SUBSCRIBED'){if(rejoining(room))stSend({type:'join'});else ch.send({dir:'c',cid:CID,clear:{type:'hello'}})}
+    else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){if(rejoining(room))lost();else joinScreen('연결이 안 돼요. 인터넷을 확인해 주세요.',room)}
+  });
+  findT=setTimeout(()=>{if(ch!==cchan||gotHost)return;if(rejoining(room))lost();else joinScreen('선생님 화면을 찾지 못했어요. 방 코드와 선생님 화면(켜져 있는지)을 확인해 주세요.',room)},10000);
+}
+async function clientRaw(room,p){
+  if(!p||p.dir!=='h'||(p.to!==CID&&p.to!=='*'))return;
+  if(p.clear){
+    if(p.clear.type==='hostUp'){if(rejoining(room))stSend({type:'join'});return} // 선생님 화면이 새로 켜짐
+    gotHost=true;lastHost=Date.now();return clientMsg(room,p.clear);
+  }
+  if(!p.e||!cred)return;
+  let m;try{m=await dec(await teamKey(cred.room,cred.team,cred.pw),p.e)}catch(e){return}
+  gotHost=true;lastHost=Date.now();
+  if(m.type==='pong'){if($('#stNet').classList.contains('off'))stRender();return}
+  clientMsg(room,m);
+}
+function lost(){
+  if(wantLeave||!(cred&&cred.joined))return;
+  stShow('#stMain');
+  $('#stNet').textContent='💻 끊김';$('#stNet').className='dotnet off';
+  banner('선생님 화면과 연결이 끊겼어요. 다시 연결하는 중… (선생님 화면이 켜져 있는지 확인해 주세요)','off');
+  clearTimeout(retryT);retryT=setTimeout(()=>connectRoom(cred.room),5000);
+}
+// 크롬북 → 선생님: 8초마다 "나 여기 있어요" / 25초 넘게 대답이 없으면 끊김 표시
+setInterval(()=>{
+  if(netMode!=='team'||wantLeave||!(cred&&cred.joined)||!cchan)return;
+  stSend({type:'ping'});
+  if(lastHost&&Date.now()-lastHost>25000&&!$('#stNet').classList.contains('off'))lost();
+},8000);
+function pickTeam(room,names,err){
+  if(!err&&cred&&cred.room===room&&cred.team!=null&&cred.pw){stSend({type:'join'});return}
+  let sel=null;stShow('#stJoin');
+  const draw=e=>{
+    const pw=$('#inPw')?$('#inPw').value:'';
+    $('#stJoin').innerHTML=`<h2>우리 모둠은?</h2><p class="sub">방 ${esc(room)}</p><div class="teams2">${names.map((n,i)=>`<button data-tm="${i}" class="${sel===i?'on':''}">${esc(n)}</button>`).join('')}</div>
+    <input id="inPw" type="password" inputmode="numeric" placeholder="모둠 비밀번호" maxlength="8" aria-label="모둠 비밀번호"><div class="err" id="jErr">${esc(e||'')}</div>
+    <div class="row end"><button class="ghost" id="back">뒤로</button><button class="primary big" id="btnIn">들어가기</button></div>`;
+    $('#inPw').value=pw;
+    $$('[data-tm]').forEach(b=>b.onclick=()=>{sel=+b.dataset.tm;draw();$('#inPw').focus()});
+    $('#back').onclick=()=>{cred=null;saveCred();joinScreen('',room)};
+    $('#btnIn').onclick=()=>{if(sel==null)return $('#jErr').textContent='모둠을 골라 주세요';const v=$('#inPw').value.trim();if(!v)return $('#jErr').textContent='비밀번호를 넣어 주세요';
+      cred={room,team:sel,pw:v,joined:false};$('#jErr').textContent='확인하는 중…';stSend({type:'join'})};
+    $('#inPw').onkeydown=ev=>{if(ev.key==='Enter')$('#btnIn').click()};
+  };
+  draw(err);
+}
+let lastNames=[];
+function clientMsg(room,d){
+  if(!d||typeof d!=='object')return;
+  if(d.type==='teams'){lastNames=d.names||[];pickTeam(room,lastNames);return}
+  if(d.type==='denied'){cred=null;saveCred();pickTeam(room,lastNames,'비밀번호가 틀렸어요. 다시 넣어 주세요.');return}
+  if(d.type==='state'){if(cred&&!cred.joined){cred.joined=true;saveCred()}CS=d;stRender();return}
+  if(d.type==='toast'){toast(d.msg);return}
+  if(d.type==='kicked'){wantLeave=true;cred=null;saveCred();CS=null;prevUids=null;$('#modal').classList.add('hidden');joinScreen('선생님이 연결을 끊었어요. 다시 들어오려면 방 코드를 넣으세요.');return}
+  if(d.type==='closeAsk'){if(stPrompt){stPrompt=null;closeModal();toast('선생님 화면에서 처리했어요')}return}
+  if(d.type==='defendAsk'){defendPrompt(d);return}
+  if(d.type==='swapAsk'){swapPrompt(d);return}
+  if(d.type==='peek'){openModal(`<h2>🔍 ${esc(d.name)}의 카드 (${d.hand.length}장)</h2><p class="sub">우리 모둠만 보세요! 🤫</p><div class="hand">${d.hand.map(x=>cardHTML(x)).join('')||'<p class="sub">카드가 없어요.</p>'}</div><div class="row end"><button class="primary big" id="mc">다 봤어요</button></div>`);$('#mc').onclick=closeModal;return}
+  if(d.type==='swapDone'){openModal(`<h2>🔁 교환 완료!</h2><p class="sub">새로 받은 카드예요.</p><div class="hand">${d.got.map(x=>cardHTML(x,'flip')).join('')}</div><div class="row end"><button class="primary big" id="mc">확인</button></div>`);$('#mc').onclick=closeModal;return}
+  if(d.type==='newCard'){openModal(`<div class="reveal">${cardHTML(d.card,'lg flip')}<div class="info"><div class="who">새 카드! (${esc(d.why)})</div><div class="row end"><button class="primary big" id="mc">확인</button></div></div></div>`);$('#mc').onclick=closeModal;return}
+}
+function stRender(){
+  if(!CS)return;stShow('#stMain');applyCustom(CS.custom);
+  $('#stName').textContent=CS.name;$('#stTurn').textContent=CS.started?CS.turn+'턴':'준비';
+  $('#stNet').textContent='💻 연결됨';$('#stNet').className='dotnet on';
+  banner(CS.rest?'😴 이번 턴은 휴식! 문제를 풀 수 없어요.':'');
+  const uids=CS.hand.map(c=>c.u),fresh=prevUids?uids.filter(u=>!prevUids.includes(u)):[];
+  if(fresh.length)toast(`🎴 새 카드 ${fresh.length}장!`);
+  prevUids=uids;
+  const duds=CS.hand.filter(c=>c.t==='dud').length;
+  $('#stDud').innerHTML=duds>=3?'<div class="row" style="margin-bottom:8px"><button class="primary" id="stDudBtn">😝 꽝 3장 → 새 카드 1장으로 바꾸기</button></div>':'';
+  if(duds>=3)$('#stDudBtn').onclick=()=>stSend({type:'dud'});
+  const giveOpts=CS.teams.map((t,i)=>i===CS.me?'':`<option value="${i}">🎁 ${esc(t.name)}에게 주기</option>`).join('');
+  $('#stHand').innerHTML=CS.hand.length?CS.hand.map(c=>{const d=DEF[c.t];if(!d)return '';let btn;
+    if(d.passive)btn='<button disabled>지니고 있으면 매 턴 +20점</button>';
+    else if(d.cat==='dud')btn='<button disabled>꽝 3장 모아 교환</button>';
+    else if(d.cat==='defense'||d.isDefense)btn='<button disabled>공격받으면 쓸지 물어봐요</button>';
+    else btn=`<button class="primary" data-use="${c.u}">사용하기</button>`;
+    return `<div class="slot">${cardHTML(c,fresh.includes(c.u)?'new':'')}${btn}<select class="teamsel" data-give="${c.u}" aria-label="다른 모둠에게 주기"><option value="">다른 모둠에게 주기…</option>${giveOpts}</select></div>`}).join(''):'<p class="sub">아직 카드가 없어요. 선생님이 나눠줄 때까지 기다려요!</p>';
+  $$('#stHand [data-use]').forEach(b=>b.onclick=()=>stUse(+b.dataset.use));
+  $$('#stHand [data-give]').forEach(s=>s.onchange=()=>{const u=+s.dataset.give,to=+s.value;if(s.value==='')return;s.value='';
+    const c=CS.hand.find(x=>x.u===u);if(!c)return;
+    ask(`"${DEF[c.t].name}" 카드를 ${CS.teams[to].name}에게 줄까요?\n주면 되돌릴 수 없어요.`,'줄게요',()=>{stSend({type:'give',u,to});closeModal();toast('카드를 보냈어요')})});
+  $('#stOthers').innerHTML=CS.teams.map((t,i)=>i===CS.me?'':`<span>${esc(t.name)} · ${t.count}장${t.rest?' 😴':''}</span>`).join('');
+  $('#stLog').innerHTML=CS.log.map(l=>`<div>${esc(l)}</div>`).join('')||'<div class="sub">아직 기록이 없어요</div>';
+}
+function stUse(u){
+  const c=CS.hand.find(x=>x.u===u);if(!c)return;const d=DEF[c.t];
+  const sent=()=>{closeModal();toast('카드를 냈어요! 선생님 화면을 보세요 👀')};
+  if(d.target){
+    openModal(`<div class="reveal">${cardHTML(c,'lg')}<div class="info"><div class="who">누구에게 쓸까요?</div><div class="targets">${CS.teams.map((t,i)=>i===CS.me?'':`<button data-t="${i}">${esc(t.name)}<br><small>${t.count}장</small></button>`).join('')}</div><div class="row end"><button class="ghost" id="mc">취소</button></div></div></div>`);
+    $('#mc').onclick=closeModal;
+    $$('[data-t]').forEach(b=>b.onclick=()=>{stSend({type:'use',u,target:+b.dataset.t});sent()});
+  }else ask(`"${d.name}" 카드를 낼까요?`,'낼게요',()=>{stSend({type:'use',u});sent()});
+}
+function defendPrompt(d){
+  stPrompt='def';
+  const L={guard:'🛡️ 공격 방어 카드로 막기',reflect:'🪞 반사 카드로 되돌려 주기',allguard:'🏰 다 막아 카드로 막기'};
+  openModal(`<div class="reveal">${cardHTML({u:0,t:d.card},'lg flip')}<div class="info"><div class="who">⚠️ ${esc(d.from)}의 공격!</div><div class="what">${esc(DEF[d.card].name)}</div><p class="sub" style="margin-top:12px">방어 카드를 쓸까요? (안 쓰고 아껴도 돼요)</p><div class="defs">${d.opts.map(k=>`<button data-k="${k}">${L[k]||k}</button>`).join('')}<button class="primary big" data-k="none">방어 안 함</button></div></div></div>`);
+  $$('[data-k]').forEach(b=>b.onclick=()=>{stSend({type:'defend',k:b.dataset.k});stPrompt=null;closeModal()});
+}
+function swapPrompt(d){
+  stPrompt='swap';const sel=new Set();
+  const draw=()=>{
+    openModal(`<h2>🔁 ${esc(d.to)}에게 줄 카드 ${d.need}장 고르기</h2><p class="sub">${esc(d.to)}의 카드는 무작위로 ${d.need}장 가져와요. (${sel.size}/${d.need})</p><div class="hand">${CS.hand.map(x=>`<div class="slot" data-pick="${x.u}" style="cursor:pointer">${cardHTML(x,sel.has(x.u)?'sel':'')}</div>`).join('')}</div><div class="row end"><button class="primary big" id="doSwap" ${sel.size===d.need?'':'disabled'}>바꾸기!</button></div>`);
+    $$('[data-pick]').forEach(el=>el.onclick=()=>{const u=+el.dataset.pick;sel.has(u)?sel.delete(u):sel.size<d.need&&sel.add(u);draw()});
+    $('#doSwap').onclick=()=>{stSend({type:'swapPick',us:[...sel]});stPrompt=null;closeModal()};
+  };draw();
+}
+$('#stLeave').onclick=()=>ask('이 크롬북을 게임에서 내보낼까요?','나가기',()=>{wantLeave=true;cred=null;saveCred();CS=null;prevUids=null;if(cchan){cchan.close();cchan=null}$('#modal').classList.add('hidden');joinScreen()});
+
+/* ================= 시작 ================= */
+const RKEY='cardgame-role';
+function setRole(r){try{localStorage.setItem(RKEY,r)}catch(e){}}
+function getRole(){try{return localStorage.getItem(RKEY)}catch(e){return null}}
+function startHost(){
+  netMode='host';$('#chooser').classList.add('hidden');
+  if(load()){applyCustom(S.custom);if(!S.room)newRoom();S.teams.forEach(t=>{if(!t.pw)t.pw=randPw()});save();render();hostNet()}else showSetup();
+}
+function startTeam(){
+  netMode='team';$('#chooser').classList.add('hidden');$('#student').classList.remove('hidden');
+  try{cred=JSON.parse(localStorage.getItem(CKEY))}catch(e){cred=null}
+  if(cred&&cred.joined&&cred.room){joinScreen('지난번 모둠으로 다시 연결하는 중…',cred.room);connectRoom(cred.room)}else joinScreen();
+}
+$('#asHost').onclick=()=>{setRole('host');startHost()};
+$('#asTeam').onclick=()=>{setRole('team');startTeam()};
+{const r=location.hash==='#team'?'team':getRole();
+ if(r==='host')startHost();else if(r==='team')startTeam();else $('#chooser').classList.remove('hidden');}
+</script>
+
+</body>
+</html>

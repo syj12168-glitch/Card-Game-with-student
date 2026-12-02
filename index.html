@@ -112,6 +112,8 @@ aside{display:flex;flex-direction:column;gap:14px}
 .reveal .info{max-width:460px}
 .reveal .who{font-size:1.5rem;font-weight:800;margin-bottom:8px}
 .reveal .what{font-size:1.45rem;background:#fff3d6;border-radius:14px;padding:14px 18px;font-weight:700;line-height:1.5}
+.reveal .cname{font-size:2.1rem;font-weight:900;margin:2px 0 12px;line-height:1.25}
+.reveal .cname small{display:block;font-size:1rem;color:var(--muted);font-weight:700}
 .reveal .what.ok{background:#dff3e6}
 .reveal .what.no{background:#e4ecfa}
 .defs{display:flex;flex-direction:column;gap:10px;margin-top:16px}
@@ -319,6 +321,24 @@ function tn(i){return S.teams[i].name}
 function log(t){S.log.unshift((S.turn?`[${S.turn}턴] `:'')+t)}
 let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),2600)}
 
+/* 크롬북에서 카드를 쓰면 선생님에게 알리기
+   - 딩동 소리
+   - 이 창이 뒤에 있으면(PPT를 보는 중) 윈도우 알림 + 탭 제목 깜빡임 */
+let actx=null,titleT=null;const baseTitle=document.title||'모둠 카드 나눔판';
+function ding(soft){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const t=actx.currentTime;
+  (soft?[880]:[880,1320]).forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;o.connect(g);g.connect(actx.destination);
+    g.gain.setValueAtTime(.0001,t+i*.18);g.gain.exponentialRampToValueAtTime(.35,t+i*.18+.02);g.gain.exponentialRampToValueAtTime(.0001,t+i*.18+.5);o.start(t+i*.18);o.stop(t+i*.18+.55)})}catch(e){}}
+function notifyT(title,body,soft){
+  if(netMode!=='host')return;ding(soft);
+  const away=document.hidden||!document.hasFocus();if(!away)return;
+  try{if('Notification' in window&&Notification.permission==='granted'){const n=new Notification(title,{body,tag:'cardgame',renotify:true,requireInteraction:!soft});n.onclick=()=>{window.focus();n.close()}}}catch(e){}
+  clearInterval(titleT);let on=false;titleT=setInterval(()=>{document.title=(on=!on)?'🔔 '+title:baseTitle},900);
+}
+function askNotify(){try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}}
+window.addEventListener('focus',()=>{clearInterval(titleT);document.title=baseTitle});
+// 소리는 화면을 한 번 누른 뒤에만 나올 수 있어서, 선생님이 처음 누를 때 미리 켜 둬요
+document.addEventListener('pointerdown',()=>{if(netMode!=='host')return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}askNotify()});
+
 const randPw=()=>String(Math.floor(1000+Math.random()*9000));
 function newGame(names,counts,pws,custom){
   applyCustom(custom);
@@ -393,7 +413,7 @@ async function deal(order){ // order: 팀 번호 배열 (한 장씩 차례로)
 function setBtns(){document.querySelectorAll('header button').forEach(b=>b.disabled=busy)}
 
 async function startGame(){
-  if(busy)return;snap();
+  if(busy)return;askNotify();ding(true);snap();
   const n=S.teams.length,order=[];for(let r=0;r<2;r++)for(let i=0;i<n;i++)order.push(i);
   S.started=true;S.turn=1;log('게임 시작! 모든 모둠 2장씩');
   await deal(order);render();toast('모든 모둠에게 2장씩 나눠줬어요!');
@@ -498,7 +518,7 @@ function useCard(ti,u){
   announce(ti,c,text,'',c.t==='gift'?async()=>{closeModal();await deal([ti,ti,ti]);render();toast(`${a}에게 3장을 줬어요`)}:null);
 }
 function announce(ti,c,text,cls,after){
-  openModal(`<div class="reveal">${cardHTML(c,'lg flip')}<div class="info"><div class="who">${esc(tn(ti))}의 카드!</div><div class="what ${cls||''}">${esc(text)}</div>
+  openModal(`<div class="reveal">${cardHTML(c,'lg flip')}<div class="info"><div class="who">📢 ${esc(tn(ti))} 카드 사용!</div><div class="cname"><small>${esc(CAT[DEF[c.t].cat])}</small>「${esc(DEF[c.t].name)}」</div><div class="what ${cls||''}">${esc(text)}</div>
    ${DEF[c.t].target===0&&DEF[c.t].block!=='none'&&DEF[c.t].cat==='attack'?'<p class="sub" style="margin-top:10px">막고 싶은 모둠은 자기 "카드 보기"에서 방어 카드를 내세요.</p>':''}
    <div class="row end"><button class="primary big" id="ok">확인</button></div></div></div>`);
   $('#ok').onclick=after||closeModal;
@@ -518,20 +538,22 @@ function attack(ai,c,bi){
   const resolve=k=>{
     if(!pendingDef||pendingDef.resolve!==resolve)return;
     pendingDef=null;sendTeam(bi,{type:'closeAsk'});
-    if(k==='none'||!has(k)){log(`${a} → ${b}: ${d.name} (${d.msg(a,b)})`);save();return effect(ai,bi,c)}
+    if(k==='none'||!has(k)){log(`${a} → ${b}: ${d.name} (${d.msg(a,b)})`);save();if(remote)notifyT(`${b} 방어 안 함`,`${a}의 「${d.name}」 → ${d.msg(a,b)}`);return effect(ai,bi,c)}
     const dc=has(k);removeFromHand(bi,dc.u);S.discard.push(dc);
     if(k==='reflect'){
       log(`${a} → ${b}: ${d.name} … 🪞 반사! ${a}${P(a,'이','가')} 대신 당함`);save();
-      openModal(`<div class="reveal">${cardHTML(dc,'lg flip')}<div class="info"><div class="who">🪞 반사!</div><div class="what">${esc(d.msg(b,a))}</div><div class="row end"><button class="primary big" id="go">확인</button></div></div></div>`);
+      notifyT(`🪞 ${b} 반사!`,`${a}의 「${d.name}」을(를) 되돌려 보냈어요 → ${d.msg(b,a)}`);
+      openModal(`<div class="reveal">${cardHTML(dc,'lg flip')}<div class="info"><div class="who">🪞 ${esc(b)} 반사 카드 사용!</div><div class="cname"><small>${esc(a)}의 공격을 되돌려요</small>「${esc(d.name)}」 → ${esc(a)}</div><div class="what">${esc(d.msg(b,a))}</div><div class="row end"><button class="primary big" id="go">확인</button></div></div></div>`);
       $('#go').onclick=()=>effect(bi,ai,c);
     }else{
       log(`${a} → ${b}: ${d.name} … ${DEF[k].name}(으)로 막음`);save();
-      openModal(`<div class="reveal">${cardHTML(dc,'lg flip')}<div class="info"><div class="who">${esc(b)} 방어 성공!</div><div class="what no">${esc(d.name)} 공격을 막았어요. 아무 일도 일어나지 않아요.</div><div class="row end"><button class="primary big" onclick="closeModal()">확인</button></div></div></div>`);
+      notifyT(`🛡️ ${b} 방어 성공!`,`「${DEF[k].name}」 카드로 ${a}의 「${d.name}」을(를) 막았어요`);
+      openModal(`<div class="reveal">${cardHTML(dc,'lg flip')}<div class="info"><div class="who">🛡️ ${esc(b)} 방어 성공!</div><div class="cname"><small>${esc(b)}${P(b,'이','가')} 쓴 카드</small>「${esc(DEF[k].name)}」</div><div class="what no">${esc(a)}의 「${esc(d.name)}」 공격을 막았어요. 아무 일도 일어나지 않아요.</div><div class="row end"><button class="primary big" onclick="closeModal()">확인</button></div></div></div>`);
     }
   };
   pendingDef=opts.length?{bi,resolve,opts:opts.map(o=>o[0])}:null;
   const btns=`${opts.map(([k,l])=>`<button data-def="${k}">${l}</button>`).join('')}<button class="primary big" id="apply">${opts.length?'방어 안 함 · 그대로 적용':'확인 · 적용'}</button>`;
-  openModal(`<div class="reveal">${cardHTML(c,'lg flip')}<div class="info"><div class="who">${esc(a)} ➜ ${esc(b)}</div><div class="what">${esc(d.msg(a,b))}</div>
+  openModal(`<div class="reveal">${cardHTML(c,'lg flip')}<div class="info"><div class="who">📢 ${esc(a)} ➜ ${esc(b)}</div><div class="cname"><small>${esc(a)}${P(a,'이','가')} ${esc(b)}에게 쓴 카드</small>「${esc(d.name)}」</div><div class="what">${esc(d.msg(a,b))}</div>
     ${remote?`<p class="sub" style="margin-top:14px">⏳ <b>${esc(b)}</b> 크롬북에서 방어할지 고르는 중…</p><details style="margin-top:8px"><summary class="sub" style="cursor:pointer">선생님이 대신 고르기</summary><div class="defs">${btns}</div></details>`
     :`${opts.length?`<p class="sub" style="margin-top:14px"><b>${esc(b)}</b>, 방어 카드를 쓸까요? (안 쓰고 아껴도 돼요)</p>`:`<p class="sub" style="margin-top:14px">${uniqueAtk?'유니크 카드는 "다 막아"로만 막을 수 있어요.':''}</p>`}<div class="defs">${btns}</div>`}</div></div>`);
   document.querySelectorAll('[data-def]').forEach(btn=>btn.onclick=()=>resolve(btn.dataset.def));
@@ -809,6 +831,7 @@ function hostMsg(conn,d){
     if(pendingSwap&&pendingSwap.ai===ti)return reply('카드 교환을 먼저 끝내 주세요');
     snap();const c=removeFromHand(ti,+d.u);if(!c)return;
     S.teams[to].hand.push(c);log(`🎁 ${tn(ti)} → ${tn(to)}: 카드 1장 선물`);save();render();
+    notifyT(`🎁 ${tn(ti)} → ${tn(to)}`,'카드 1장을 줬어요',true);
     sendTeam(to,{type:'toast',msg:`🎁 ${tn(ti)}에게서 카드 1장을 받았어요!`});toast(`🎁 ${tn(ti)} → ${tn(to)} 카드 1장`);return}
   if(d.type==='dud'){if(busy)return reply('잠시 후 다시 해 주세요');const c=dudCore(ti);if(c){render();conn.send({type:'newCard',card:c,why:'꽝 3장 교환'})}return}
   if(d.type==='use'){
@@ -817,7 +840,9 @@ function hostMsg(conn,d){
     const c=S.teams[ti].hand.find(x=>x.u===+d.u);if(!c)return;
     const def=DEF[c.t];
     if(def.passive||def.cat==='dud'||def.cat==='defense'||def.isDefense)return reply('이 카드는 지금 낼 수 없어요');
-    if(def.target){const b=+d.target;if(!(b>=0&&b<S.teams.length&&b!==ti))return reply('대상 모둠을 골라 주세요');return attack(ti,c,b)}
+    if(def.target){const b=+d.target;if(!(b>=0&&b<S.teams.length&&b!==ti))return reply('대상 모둠을 골라 주세요');
+      notifyT(`📢 ${tn(ti)} ➜ ${tn(b)}`,`「${def.name}」 카드를 썼어요`);return attack(ti,c,b)}
+    notifyT(`📢 ${tn(ti)} 카드 사용`,`「${def.name}」 카드를 썼어요`);
     return useCard(ti,c.u);
   }
 }
